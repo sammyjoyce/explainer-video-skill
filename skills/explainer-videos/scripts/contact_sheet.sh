@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Usage: contact_sheet.sh VIDEO OUT.png [COLS] [ROWS]
+# Samples COLS*ROWS evenly spaced frames into one grid image for a first-pass visual review.
+# Timestamps are burned in when ffmpeg has the drawtext filter (Homebrew's ffmpeg-full does).
+# Always write to a NEW filename per review round: image viewers can serve a stale image if the path is reused.
+set -euo pipefail
+video=$1 out=$2 cols=${3:-4} rows=${4:-3}
+n=$((cols * rows))
+dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$video")
+stamp=""
+filters=$(ffmpeg -hide_banner -filters 2>/dev/null)
+if grep -q ' drawtext ' <<<"$filters"; then
+  stamp="drawtext=text='%{pts\:hms}':x=8:y=8:fontsize=22:fontcolor=white:box=1:boxcolor=black@0.6,"
+else
+  echo "contact_sheet: ffmpeg has no drawtext filter, so frames carry no timestamps" >&2
+fi
+ffmpeg -v error -y -i "$video" -vf \
+  "fps=${n}/${dur},scale=640:-1,${stamp}tile=${cols}x${rows}:padding=4" \
+  -frames:v 1 "$out"
+echo "$out"

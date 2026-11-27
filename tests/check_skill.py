@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Structural checks for the explainer-videos skill. Exits 1 and lists every problem found.
+
+Checks: frontmatter, SKILL.md length, links and anchors, every reference and script reachable
+from SKILL.md, script flags named in the docs exist in the scripts, placeholder voice IDs, no
+key-shaped strings or personal paths, and no private terms in the working tree's text files.
+Private terms are read from $EXPLAINER_PRIVATE_TERMS, by default
+~/.config/explainer-video-skill/private-terms, one per line. The list never lives in the repo.
+"""
+import os
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SKILL = ROOT / "skills" / "explainer-videos"
+NAME = re.compile(r"^[a-z0-9-]{1,64}$")
+LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+FLAG = re.compile(r"(?<![\w-])--[a-z][a-z-]*")
+SCRIPT_NAME = re.compile(r"\b([a-z_]+\.(?:py|sh))\b")
+EXTERNAL_FLAGS = {"--disable_caching", "--codec", "--crf", "--no-audit", "--no-fund", "--loglevel", "--version",
+                  "--help", "--noEmit", "--no-link", "--print-out-paths", "--release", "--prefix", "--depth",
+                  "--filter", "--sparse", "--frames", "--props", "--concurrency", "--quiet"}
+SKIP_DIRS = {".git", "node_modules", "__pycache__", "media", "out"}
+problems = []
+
+
+def fail(msg):
+    if msg not in problems:
+        problems.append(msg)
+
+
+def frontmatter(text):
+    m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+    if not m:
+        fail("SKILL.md has no frontmatter")
+        return {}
+    fields = {}
+    for line in m.group(1).splitlines():
+        key, _, value = line.partition(":")
+        value = value.strip()
+        if ": " in value and not value.startswith('"'):
+            fail(f"frontmatter {key} has an unquoted colon; quote the value or YAML breaks")
+        fields[key.strip()] = value.strip('"')
+    return fields
+
+
+def slug(heading):
+    return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
+
+
+def check_links(doc):
+    text = doc.read_text()
+    anchors = {slug(h) for h in re.findall(r"^#+ (.+)$", text, re.M)}
+    for target in LINK.findall(text):
+        if target.startswith(("http://", "https://", "mailto:")):
+            continue
+        path, _, anchor = target.partition("#")
+        dest = (doc.parent / path).resolve() if path else doc
+        if not dest.exists():
+            fail(f"{doc.relative_to(ROOT)}: link to missing {target}")
+        elif not dest.resolve().is_relative_to(SKILL.resolve()) and doc.is_relative_to(SKILL):
+            fail(f"{doc.relative_to(ROOT)}: link leaves the skill folder: {target}")
+        elif anchor and dest == doc and anchor not in anchors:
+            fail(f"{doc.relative_to(ROOT)}: no heading for #{anchor}")
+
+
+def check_flags(doc, scripts):
+    in_code = False
+    for n, line in enumerate(doc.read_text().splitlines(), 1):
+        if line.lstrip().startswith("```"):
+            in_code = not in_code
+            continue
+        for span in [line] if in_code or line.startswith("|") else re.findall(r"`([^`]+)`", line):
+            named = [s for s in SCRIPT_NAME.findall(span) if s in scripts]
+            for flag in set(FLAG.findall(span)) - EXTERNAL_FLAGS if named else ():
+                if not any(flag in scripts[s] for s in named):
+                    fail(f"{doc.relative_to(ROOT)}:{n}: {flag} is not a flag of {', '.join(named)}")
+
+
+def check_private_terms():
+    terms_file = Path(os.environ.get("EXPLAINER_PRIVATE_TERMS", Path.home() / ".config/explainer-video-skill/private-terms"))
+    if not terms_file.exists():
+        print(f"check_skill: no private-terms file at {terms_file}, so private terms were not checked")
+        return
+    terms = [t.strip().lower() for t in terms_file.read_text().splitlines() if t.strip() and not t.startswith("#")]
+    pattern = re.compile(r"\b(?:" + "|".join(re.escape(t) for t in terms) + r")\b", re.I)
+    for path in ROOT.rglob("*"):
+        if path.is_dir() or SKIP_DIRS & set(path.relative_to(ROOT).parts):
+            continue
+        try:
+            text = path.read_text()
+        except UnicodeDecodeError:
+            continue
+        for n, line in enumerate(text.splitlines(), 1):
+            m = pattern.search(line)
+            if m:
+                fail(f"{path.relative_to(ROOT)}:{n}: private term {m.group(0)!r}")
+
+
+def main():
+    skill_md = SKILL / "SKILL.md"
+    text = skill_md.read_text()
+    fm = frontmatter(text)
+    if not NAME.match(fm.get("name", "")) or fm.get("name") != SKILL.name:
+        fail(f"frontmatter name {fm.get('name')!r} must match the folder name {SKILL.name!r}")
+    if not 0 < len(fm.get("description", "")) <= 1024:
+        fail("frontmatter description must be 1 to 1024 characters")
+    if len(text.splitlines()) > 500:
+        fail(f"SKILL.md is {len(text.splitlines())} lines; keep it under 500")
+
+    docs = [skill_md, *sorted((SKILL / "references").glob("*.md")), ROOT / "README.md"]
+    scripts = {p.name: p.read_text() for p in (SKILL / "scripts").iterdir() if p.suffix in (".py", ".sh")}
+    for doc in docs:
+        if doc.exists():
+            check_links(doc)
+            check_flags(doc, scripts)
+    linked = {(skill_md.parent / t.partition("#")[0]).resolve() for t in LINK.findall(text)}
+    for ref in (SKILL / "references").glob("*.md"):
+        if ref.resolve() not in linked:
+            fail(f"references/{ref.name} is not linked from SKILL.md")
+    for name in scripts:
+        if name not in text:
+            fail(f"scripts/{name} is not mentioned in SKILL.md")
+    for path in SKILL.rglob("*.json"):
+        for voice in re.findall(r'"voice_id"\s*:\s*"([^"]*)"', path.read_text()):
+            if not voice.startswith("<"):
+                fail(f"{path.relative_to(ROOT)}: voice_id must be a <placeholder>, found a real-looking value")
+    for path in ROOT.rglob("*"):
+        if path.is_file() and not SKIP_DIRS & set(path.relative_to(ROOT).parts):
+            try:
+                body = path.read_text()
+            except UnicodeDecodeError:
+                continue
+            if re.search(r"\bsk_[a-f0-9]{20,}", body) or re.search(r"/Users/[a-z]|/home/[a-z]", body):
+                fail(f"{path.relative_to(ROOT)}: looks like a key or a personal path")
+    check_private_terms()
+
+    for p in problems:
+        print(p)
+    print(f"check_skill: {len(problems)} problem(s)")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

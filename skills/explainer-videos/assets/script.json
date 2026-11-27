@@ -1,0 +1,10 @@
+{
+  "voice_id": "<your voice id from narrate.py --list-voices>",
+  "model_id": "eleven_multilingual_v2",
+  "voice_settings": {"stability": 0.5, "similarity_boost": 0.75},
+  "segments": {
+    "intro1": "Every good explainer answers one question. Here is ours.",
+    "core1": "Each idea gets its own box. Watch the arrow connect them.",
+    "outro1": "That is the whole pipeline, from narration to picture."
+  }
+}

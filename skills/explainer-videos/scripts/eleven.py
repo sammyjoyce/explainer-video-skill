@@ -1,0 +1,54 @@
+"""ElevenLabs HTTP access shared by narrate.py, sfx.py and music.py. Standard library only."""
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+API = "https://api.elevenlabs.io"
+RETRY_CODES = (429, 500, 502, 503)
+
+
+class ElevenLabsError(RuntimeError):
+    def __init__(self, path, code, detail):
+        super().__init__(f"ElevenLabs {path.split('?')[0]} HTTP {code}: {detail}")
+        self.code = code
+        self.detail = detail
+
+
+def api_key():
+    """ELEVENLABS_API_KEY from the environment, XI_API_KEY, or a .env.local/.env file in the working directory."""
+    key = os.environ.get("ELEVENLABS_API_KEY") or os.environ.get("XI_API_KEY") or _dotenv_key()
+    if key:
+        return key
+    hint = " ELEVEN_API_KEY is set, but these scripts read ELEVENLABS_API_KEY." if os.environ.get("ELEVEN_API_KEY") else ""
+    raise SystemExit("ELEVENLABS_API_KEY is not set." + hint)
+
+
+def _dotenv_key():
+    for name in (".env.local", ".env"):
+        path = Path(name)
+        if not path.exists():
+            continue
+        for line in path.read_text().splitlines():
+            name_part, _, value = line.partition("=")
+            if name_part.strip().removeprefix("export ").strip() == "ELEVENLABS_API_KEY":
+                return value.strip().strip('"').strip("'") or None
+    return None
+
+
+def request(path, key, body=None, timeout=300, attempts=5):
+    """POST `body` as JSON, or GET when `body` is None. Returns the response bytes and retries HTTP 429, 500, 502 and 503."""
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(API + path, data=data, headers={"xi-api-key": key, "Content-Type": "application/json"})
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as response:
+                return response.read()
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode(errors="replace")[:500]
+            if e.code in RETRY_CODES and attempt < attempts - 1:
+                time.sleep(2 ** attempt)
+                continue
+            raise ElevenLabsError(path, e.code, detail) from None

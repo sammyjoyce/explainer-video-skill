@@ -1,0 +1,139 @@
+import contextlib
+import io
+import json
+import shutil
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from support import env, fake_tts_response, workdir
+
+import eleven
+import narrate
+
+NO_KEYS = dict(ELEVENLABS_API_KEY=None, XI_API_KEY=None, ELEVEN_API_KEY=None, ELEVENLABS_VOICE_ID=None)
+
+
+def write_script(segments, **extra):
+    Path("script.json").write_text(json.dumps({"voice_id": "voice-x", **extra, "segments": segments}))
+
+
+class FakeElevenLabs:
+    def __init__(self):
+        self.bodies = []
+
+    def __call__(self, path, key, body=None, **_):
+        assert key == "test-key"
+        self.bodies.append(body)
+        return fake_tts_response(body["text"], seconds=1.5 if "voice-y" in path else 1.0)
+
+
+def run(*args):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        narrate.main(["script.json", *args])
+    return out.getvalue()
+
+
+class NarrateTest(unittest.TestCase):
+    def test_words_from_alignment_groups_characters_into_words(self):
+        al = {"characters": list("Hi  you."), "character_start_times_seconds": [0, .1, .2, .3, .4, .5, .6, .7],
+              "character_end_times_seconds": [.1, .2, .3, .4, .5, .6, .7, .8]}
+        self.assertEqual(narrate.words_from_alignment(al),
+                         [{"w": "Hi", "start": 0, "end": 0.2}, {"w": "you.", "start": 0.4, "end": 0.8}])
+
+    def test_dry_run_counts_billable_characters_without_a_key(self):
+        with workdir(), env(**NO_KEYS):
+            write_script({"a": "Hello there.", "b": "Second line."})
+            out = run("--dry-run")
+        self.assertIn("2 of 2 segments to generate, 24 billable characters", out)
+
+    def test_dry_run_works_before_a_voice_is_chosen(self):
+        with workdir(), env(**NO_KEYS):
+            Path("script.json").write_text(json.dumps({"voice_id": "<pick one>", "segments": {"a": "Hello there."}}))
+            out = run("--dry-run")
+        self.assertIn("1 of 1 segments to generate, 12 billable characters", out)
+        self.assertIn("no voice set yet", out)
+
+    def test_generates_once_then_reuses_the_cache_without_a_key(self):
+        fake = FakeElevenLabs()
+        with workdir() as tmp, env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), mock.patch.object(eleven, "request", fake):
+            write_script({"a": "Hello there.", "b": "Watch the circle.", "c": "Done."})
+            run()
+            self.assertEqual(len(fake.bodies), 3)
+            self.assertNotIn("previous_text", fake.bodies[0])
+            self.assertEqual(fake.bodies[1]["previous_text"], "Hello there.")
+            self.assertEqual(fake.bodies[1]["next_text"], "Done.")
+            timing = json.loads((tmp / "audio" / "timing.json").read_text())
+            self.assertEqual(list(timing), ["a", "b", "c"])
+            self.assertAlmostEqual(timing["b"]["duration"], 1.0, delta=0.1)
+            self.assertEqual([w["w"] for w in timing["b"]["words"]], ["Watch", "the", "circle."])
+
+            with env(ELEVENLABS_API_KEY=None):
+                run()
+            self.assertEqual(len(fake.bodies), 3, "a fully cached run makes no requests and needs no key")
+
+    def test_only_changed_or_redone_segments_regenerate(self):
+        fake = FakeElevenLabs()
+        with workdir(), env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), mock.patch.object(eleven, "request", fake):
+            write_script({"a": "Hello there.", "b": "Watch the circle."})
+            run()
+            write_script({"a": "Hello there.", "b": "Watch the square."})
+            run()
+            self.assertEqual([b["text"] for b in fake.bodies[2:]], ["Watch the square."])
+            run("--redo", "a")
+            self.assertEqual([b["text"] for b in fake.bodies[3:]], ["Hello there."])
+
+    def test_returning_to_earlier_inputs_restores_the_paid_take(self):
+        fake = FakeElevenLabs()
+        with workdir() as tmp, env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), mock.patch.object(eleven, "request", fake):
+            write_script({"a": "Hello there."})
+            run()
+            paid = (tmp / "audio" / "a.mp3").read_bytes()
+            write_script({"a": "Hello there."}, voice_id="voice-y")
+            run()
+            write_script({"a": "Hello there."})
+            self.assertIn("0 of 1 segments to generate, 0 billable characters", run("--dry-run"))
+            self.assertIn("restored a", run())
+            self.assertEqual(len(fake.bodies), 2)
+            self.assertEqual((tmp / "audio" / "a.mp3").read_bytes(), paid)
+
+    def test_retries_without_stitching_when_the_model_rejects_it(self):
+        calls = []
+
+        def picky(path, key, body=None, **_):
+            calls.append(body)
+            if "previous_text" in body or "next_text" in body:
+                raise eleven.ElevenLabsError(path, 400, "previous_text is not supported for this model")
+            return fake_tts_response(body["text"])
+
+        with workdir(), env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), mock.patch.object(eleven, "request", picky):
+            write_script({"a": "One.", "b": "Two."})
+            run()
+        self.assertEqual([("next_text" in c or "previous_text" in c) for c in calls], [True, False, True, False])
+
+    def test_missing_key_names_the_variable_the_scripts_read(self):
+        with workdir(), env(**{**NO_KEYS, "ELEVEN_API_KEY": "wrong-name"}):
+            write_script({"a": "Hello."})
+            with self.assertRaises(SystemExit) as ctx:
+                run()
+        self.assertIn("ELEVEN_API_KEY is set, but these scripts read ELEVENLABS_API_KEY", str(ctx.exception))
+
+    def test_key_is_read_from_a_dotenv_file(self):
+        with workdir() as tmp, env(**NO_KEYS):
+            (tmp / ".env.local").write_text('export ELEVENLABS_API_KEY="test-key"\n')
+            self.assertEqual(eleven.api_key(), "test-key")
+
+    @unittest.skipUnless(shutil.which("say"), "macOS say not available")
+    def test_say_provider_makes_a_free_scratch_take(self):
+        with workdir() as tmp, env(**NO_KEYS):
+            write_script({"a": "This is a scratch take with seven words."})
+            run("--provider", "say")
+            timing = json.loads((tmp / "audio" / "timing.json").read_text())
+        self.assertGreater(timing["a"]["duration"], 1.0)
+        self.assertEqual(len(timing["a"]["words"]), 8)
+        self.assertEqual(timing["a"]["words"][-1]["end"], timing["a"]["duration"])
+
+
+if __name__ == "__main__":
+    unittest.main()
