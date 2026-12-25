@@ -104,4 +104,6 @@ tests/                  unit tests, smoke tests, check_skill.py
 
 The skill was built from Sam's projects and his session history across Claude Code, pi, Amp, Antigravity and Codex. The Manim scripts and `references/manim-style.md` come from his `making-explainer-videos` skill. The audio, timeline and mastering scripts generalise the per-project scripts from his Remotion film. Sam's prompts in `references/stages.md` are quoted as he wrote them, with client subjects replaced by placeholders such as `<topic>`.
 
-This repo has no license yet.
+## License
+
+MIT, see [LICENSE](LICENSE). The excerpts from Psychopomp keep their own notice in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
