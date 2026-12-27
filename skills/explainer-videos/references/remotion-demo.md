@@ -40,7 +40,7 @@ Sam used Oracle, a CLI that sends files to GPT Pro, for a second-opinion script 
 
 Mistakes from his runs, and how to avoid them:
 
-- An agent built a Manim mechanism explainer when Sam wanted a product promo. His feedback "Not quite right, needed to be a product promo/demo…" fits this mistake **(inferred)**. Confirm "explainer" or "product demo" before starting.
+- An agent built a Manim mechanism explainer when Sam wanted a product promo. His feedback "Not quite right, needed to be a product promo/demo…" fits this mistake **(inferred)**. When the request only names the app or one of its features, ask which one is wanted before starting. When it already says so, don't ask again.
 - The brief asked for a product name and URL that did not exist yet. Ask what does not exist yet, and never invent a name, URL or logo.
 - Labels can undercut the video. Sam's steer was "I don't want it to have "demo data" or prototype - the video is the demo/prototype". Seed realistic data and keep "demo", "sample" and "prototype" off screen.
 

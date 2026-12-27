@@ -23,7 +23,12 @@ Narration first. Picture timed to the spoken words. A verified MP4 at the end.
 
 ## Pick the pipeline
 
-Route by the request. Read the pipeline's reference before writing any code.
+**First settle what kind of video it is.** A request that names an app or a product can mean two different films: an explainer of how it works, or a demo that shows it off.
+
+- **It only names an app or one of its features** ("a video about X"): ask "Should this explain how it works, or show it off as a product demo?" and end your turn there. Wait for the answer before you write a brief or a script, or capture anything. Don't choose for the user and announce it. An agent once built a mechanism explainer when a promo was wanted.
+- **Every other request:** go on without asking. That includes one that says which kind it wants ("how X works", "a launch video for X"), one about a concept, a protocol or an algorithm, and one about an existing film.
+
+Then route by the request. Read the pipeline's reference before writing any code.
 
 | The request | Pipeline | Reference |
 |---|---|---|
@@ -33,9 +38,7 @@ Route by the request. Read the pipeline's reference before writing any code.
 | A crafted motion-graphics piece with 60 fps motion blur | **D. Psychopomp** (Rust) | [psychopomp.md](references/psychopomp.md) |
 | Cut, tighten or package an existing recording | **E. video-edit-cli** | [recordings.md](references/recordings.md) |
 
-When the request could be either an explainer or a product demo, ask which before building. An agent once built a mechanism explainer when a promo was wanted.
-
-Pipeline A is the default. It runs end to end from a one-line prompt and is the cheapest. Pipelines B, C and D stop at approval gates. [stages.md](references/stages.md) lists the gates and Sam's prompts for each stage.
+Pipeline A is the default for explainers. Once the kind is settled, it runs end to end from a one-line prompt and is the cheapest. Pipelines B, C and D stop at approval gates. [stages.md](references/stages.md) lists the gates and Sam's prompts for each stage.
 
 ## Rules for every pipeline
 

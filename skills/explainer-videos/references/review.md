@@ -205,7 +205,7 @@ Each rule comes from a mistake Sam hit.
 
 **Content.**
 
-9. State "explainer" or "product demo" up front. An agent built a Manim mechanism explainer when Sam wanted a product promo.
+9. State "explainer" or "product demo" up front, and ask when the request only names an app or one of its features. An agent built a Manim mechanism explainer when Sam wanted a product promo.
 10. Never invent a product name, URL or feature. Say what does not exist yet and ask.
 
 **Paid media.**

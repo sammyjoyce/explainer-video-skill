@@ -123,7 +123,7 @@ When each pipeline makes its first paid clip:
 
 ## Kickoff
 
-**What happens.** Read the request, pick the pipeline, and name the format (explainer or product demo) before anything else. One agent built a Manim mechanism explainer when Sam wanted a product promo. Then write `brief.md`.
+**What happens.** Read the request and settle the format first (explainer or product demo). When the request only names an app or one of its features, ask and stop there, as [SKILL.md](../SKILL.md#pick-the-pipeline) says. Otherwise name the format without asking. Then pick the pipeline. One agent built a Manim mechanism explainer when Sam wanted a product promo. Then write `brief.md`.
 
 **Per pipeline.**
 

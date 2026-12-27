@@ -6,7 +6,7 @@ The skill packages Sam's working setup. It covers five pipelines and picks one b
 
 | Pipeline | Use it for |
 |---|---|
-| A. Manim | Concept, protocol and codebase explainers in a 3Blue1Brown style. The default |
+| A. Manim | Concept, protocol and codebase explainers in a 3Blue1Brown style. The default for explainers |
 | B. Remotion film | Illustrated films with full sound design and a score |
 | C. Remotion over Playwright captures | Product demos that show the real app |
 | D. Psychopomp | Crafted motion graphics with 60 fps motion blur |
