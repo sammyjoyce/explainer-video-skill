@@ -57,6 +57,21 @@ class NarrateTest(unittest.TestCase):
                     run()
                 self.assertFalse(Path("audio").exists())
 
+    def test_a_segment_never_takes_the_name_of_the_score(self):
+        fake = FakeElevenLabs()
+        with workdir(), env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), mock.patch.object(eleven, "request", fake):
+            Path("audio").mkdir()
+            Path("audio/theme.gen.json").write_text("{}")
+            Path("audio/music.gen.json").write_text("{}")
+            for name in ("music", "Music.RAW", "theme", "theme.raw"):
+                write_script({name: "Hello."})
+                with self.assertRaisesRegex(SystemExit, "would overwrite each other"):
+                    run("--paid")
+            write_script({"Intro": "One.", "intro": "Two."})
+            with self.assertRaisesRegex(SystemExit, "one file on a Mac"):
+                run("--paid")
+            self.assertEqual((fake.bodies, sorted(p.name for p in Path("audio").iterdir())), ([], ["music.gen.json", "theme.gen.json"]))
+
     def test_nothing_is_bought_without_the_users_yes(self):
         with workdir(), env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), \
                 mock.patch.object(eleven, "request", side_effect=AssertionError("asked the API")):

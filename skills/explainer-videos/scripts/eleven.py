@@ -22,6 +22,16 @@ def check_names(names):
     bad = [n for n in names if not n or n.startswith(".") or "/" in n or "\\" in n]
     if bad:
         raise SystemExit(f"Not usable as a file name: {', '.join(map(repr, bad))}. Use names like intro1.")
+    twice = sorted({n for n in names if [m.lower() for m in names].count(n.lower()) > 1})
+    if twice:
+        raise SystemExit(f"{', '.join(twice)} are one file on a Mac, where upper and lower case don't differ. Rename one.")
+
+
+def check_score(score, segments):
+    """The score and the narration may share a folder. So no segment is named like the score or its raw take, the only copy of what was paid."""
+    clash = [n for n in segments if n.lower() in (score.lower(), f"{score.lower()}.raw")]
+    if clash:
+        raise SystemExit(f"Segment {', '.join(clash)} and the score {score}.mp3 would overwrite each other. Rename the segment.")
 
 
 def need_yes(paid, what):

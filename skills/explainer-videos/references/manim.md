@@ -75,10 +75,10 @@ Its sequence is the minimal working pipeline:
 
 ```sh
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --provider say
-manim -ql --disable_caching scene.py Explainer > review/render.log 2>&1 || tail -30 review/render.log
-python3 "$SKILL/scripts/finish.py" media/videos/scene/480p15/Explainer.mp4 explainer.mp4
-bash "$SKILL/scripts/master.sh" explainer.mp4
-bash "$SKILL/scripts/contact_sheet.sh" explainer.mp4 review/sheet-1.png 4 3
+manim -ql --disable_caching scene.py Explainer > review/render.log 2>&1 || { tail -30 review/render.log; false; } &&
+python3 "$SKILL/scripts/finish.py" media/videos/scene/480p15/Explainer.mp4 explainer.mp4 &&
+bash "$SKILL/scripts/master.sh" explainer.mp4 &&
+bash "$SKILL/scripts/contact_sheet.sh" explainer.mp4 review/sheet-1.png 4 3 &&
 bash "$SKILL/scripts/verify.sh" explainer.mp4 review/render.log
 ```
 
@@ -116,7 +116,7 @@ There is no default voice. `voice_id` falls back to `ELEVENLABS_VOICE_ID`. List 
 ```sh
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --provider say   # free macOS scratch take
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --dry-run        # segments to make, billable characters
-python3 "$SKILL/scripts/narrate.py" script.json --out audio --paid           # paid take, only after the user's yes, cached per segment
+python3 "$SKILL/scripts/narrate.py" script.json --out audio --paid           # paid take, only after a yes from the user, cached per segment
 ```
 
 A retake is bought again, so the user's yes has to cover it too:
@@ -215,11 +215,11 @@ Rules:
 ## 6. Draft render and SYNC check
 
 ```sh
-manim -ql --disable_caching scene.py Explainer > review/render.log 2>&1 || tail -30 review/render.log
-grep '^SYNC' review/render.log          # must print nothing
+manim -ql --disable_caching scene.py Explainer > review/render.log 2>&1 || { tail -30 review/render.log; false; } &&
+! grep '^SYNC' review/render.log
 ```
 
-A failed render prints the last 30 lines of its log. `-ql` renders 854x480 at 15 fps to `media/videos/scene/480p15/Explainer.mp4` plus `Explainer.srt`. `--disable_caching` keeps renders deterministic.
+A failed render prints the last 30 lines of its log and stops the block, and so does a `SYNC` line. `-ql` renders 854x480 at 15 fps to `media/videos/scene/480p15/Explainer.mp4` plus `Explainer.srt`. `--disable_caching` keeps renders deterministic.
 
 A render that finishes proves the code runs, not that it looks right. Judge success by the exit code and the SYNC lines. A grep for "Error" can match on-screen text.
 
@@ -244,15 +244,15 @@ Fix, re-render, and review with a new sheet filename (`sheet-2.png`, `sheet-3.pn
 ## 8. Final render, finish, master, verify
 
 ```sh
-manim -qh --disable_caching scene.py Explainer > review/render-hq.log 2>&1 || tail -30 review/render-hq.log   # 1920x1080 at 60 fps
-grep '^SYNC' review/render-hq.log                                               # must print nothing
-python3 "$SKILL/scripts/finish.py" media/videos/scene/1080p60/Explainer.mp4 dns-explainer.mp4
-bash "$SKILL/scripts/master.sh" dns-explainer.mp4
-bash "$SKILL/scripts/contact_sheet.sh" dns-explainer.mp4 review/final-sheet.png 4 3
+manim -qh --disable_caching scene.py Explainer > review/render-hq.log 2>&1 || { tail -30 review/render-hq.log; false; } &&
+! grep '^SYNC' review/render-hq.log &&
+python3 "$SKILL/scripts/finish.py" media/videos/scene/1080p60/Explainer.mp4 dns-explainer.mp4 &&
+bash "$SKILL/scripts/master.sh" dns-explainer.mp4 &&
+bash "$SKILL/scripts/contact_sheet.sh" dns-explainer.mp4 review/final-sheet.png 4 3 &&
 bash "$SKILL/scripts/verify.sh" dns-explainer.mp4 review/render-hq.log
 ```
 
-With a music bed, the `finish.py` line becomes:
+`-qh` renders 1920x1080 at 60 fps. A failed render or a `SYNC` line stops the block, so nothing goes on with the old film. With a music bed, the `finish.py` line becomes:
 
 ```sh
 python3 "$SKILL/scripts/finish.py" media/videos/scene/1080p60/Explainer.mp4 dns-explainer.mp4 --music audio/music.mp3
@@ -316,8 +316,8 @@ When you hand it to a subagent, give it this render command instead. Set `X` and
 ```sh
 X=a; CLASS=ChapterA
 mkdir -p "review/$X"
-manim -ql --disable_caching --media_dir "media/$X" "sec_$X.py" "$CLASS" > "review/$X/render.log" 2>&1 || tail -30 "review/$X/render.log"
-grep '^SYNC' "review/$X/render.log"      # must print nothing
+manim -ql --disable_caching --media_dir "media/$X" "sec_$X.py" "$CLASS" > "review/$X/render.log" 2>&1 || { tail -30 "review/$X/render.log"; false; } &&
+! grep '^SYNC' "review/$X/render.log"
 ```
 
 The `^SEG`, `^LAYOUT` and `^STALE` lines came from the webhooks `kit.py`. The skill's `narrated.py` prints only `SYNC` lines.

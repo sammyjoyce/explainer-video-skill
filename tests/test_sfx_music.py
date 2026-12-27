@@ -105,6 +105,16 @@ class SfxTest(unittest.TestCase):
 
 
 class MusicTest(unittest.TestCase):
+    def test_the_score_never_overwrites_a_segment(self):
+        with workdir(), env(ELEVENLABS_API_KEY="test-key"), mock.patch.object(eleven, "request", side_effect=AssertionError("asked the API")):
+            Path("audio").mkdir()
+            Path("audio/timing.json").write_text(json.dumps({"intro1": {}, "Theme.raw": {}}))
+            Path("music.json").write_text(json.dumps({"prompt": "Calm ambient bed", "music_length_ms": 3000}))
+            with self.assertRaisesRegex(SystemExit, "Theme.raw and the score theme.mp3 would overwrite"):
+                quiet(music.main, ["music.json", "--out", "audio/theme.mp3", "--paid"])
+            with self.assertRaisesRegex(SystemExit, "raw take of other.mp3"):
+                quiet(music.main, ["music.json", "--out", "audio/other.RAW.mp3", "--paid"])
+
     def test_prompt_request_is_generated_once_and_normalised(self):
         fake = FakeAudioApi()
         body = {"model_id": "music_v2_5", "prompt": "Calm ambient bed", "music_length_ms": 3000, "force_instrumental": True}

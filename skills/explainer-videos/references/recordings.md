@@ -5,9 +5,17 @@ Use this pipeline to cut, tighten or package an existing screen recording. `vide
 ## Install
 
 ```sh
-uv tool install 'video-edit-cli[mlx]'                # 0.1.2 seen on Sam's machine
-npx skills add computerlovetech/video-edit-cli       # (inferred from Sam's skill lock file)
+uv tool install 'video-edit-cli[mlx]==0.1.2'         # the version Sam used
 video-edit-cli doctor --workflow base
+```
+
+Its skill is by somebody else, so ask the user before you install it. This takes the commit of 0.1.2, which was read for this guide, into the project. Run it from the project root:
+
+```sh
+D=$(mktemp -d) &&
+git clone -q https://github.com/computerlovetech/video-edit-cli "$D/repo" &&
+git -C "$D/repo" checkout -q 69aeeec7dad7470c1379c7115cbd4d96a4be8686 &&
+mkdir -p .claude/skills && cp -R "$D/repo/skills/video-edit-cli" .claude/skills/
 ```
 
 Copy whole skill folders. One installer copied only `SKILL.md` and dropped the scripts and references beside it.
@@ -46,13 +54,14 @@ subprocess.run(
 The same steps in plain ffmpeg:
 
 ```sh
-printf "file '%s'\n" clips/*.mp4 > clips.txt          # zero-pad clip names so the glob sorts in order
-ffmpeg -nostdin -v error -y -f concat -safe 0 -i clips.txt -c copy combined.mp4
-ffmpeg -nostdin -v error -y -i combined.mp4 -c:v copy -af loudnorm=I=-16:TP=-1.5:LRA=11 \
+T=$(mktemp -d) &&
+printf "file '%s'\n" "$PWD"/clips/*.mp4 > "$T/clips.txt" &&
+ffmpeg -nostdin -v error -f concat -safe 0 -i "$T/clips.txt" -c copy "$T/combined.mp4" &&
+ffmpeg -nostdin -v error -n -i "$T/combined.mp4" -c:v copy -af loudnorm=I=-16:TP=-1.5:LRA=11 \
   -c:a aac -b:a 160k -ar 48000 -ac 2 -movflags +faststart out.mp4
 ```
 
-The concat demuxer resolves each `file` line relative to the list file, not the working directory. Keep `clips.txt` in the folder that holds `clips/`, as here, or write absolute paths.
+Zero-pad the clip names so that the glob sorts them in order. The list holds absolute paths, because the concat demuxer resolves each line relative to the list file. `-n` keeps an `out.mp4` that is already there.
 
 Stream copy needs every clip encoded with the same size, frame rate, codec and audio format. Extract them all with one setting (Sam's was 1920x1204, 30 fps, CRF 20, preset `medium`).
 

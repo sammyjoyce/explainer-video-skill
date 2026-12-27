@@ -65,7 +65,7 @@ bash "$SKILL/scripts/preflight.sh" manim      # or remotion, psychopomp, all
 
 - **ffmpeg.** Homebrew's `ffmpeg-full` has `drawtext` (contact-sheet timestamps) and libass. It is keg-only, so put `$(brew --prefix ffmpeg-full)/bin` first on `PATH`. Plain `ffmpeg` works without timestamps.
 - **Manim.** On macOS, `brew install cairo pango pkg-config`, then `uv tool install manim` and `uv tool update-shell`. On NixOS, `pip install manim` fails building pycairo, so use `nix build nixpkgs#manim`.
-- **Remotion.** Node.js with npm. The starter pins `remotion` and `@remotion/cli` 4.0.538.
+- **Remotion.** Node.js with npm. The starter pins `remotion` and `@remotion/cli` 4.0.538. Remotion has a licence of its own. It is free for individuals, non-profits and companies with up to 3 employees, also for commercial films. Larger companies need a paid one ([terms](https://www.remotion.dev/license), read for 4.0.538). If the film is for such a company, tell the user before you start.
 - **Voice.** `python3 "$SKILL/scripts/narrate.py" --list-voices` lists the voices on the account. Put the chosen ID in `script.json` or `ELEVENLABS_VOICE_ID`. There is no default voice.
 
 ## Pipeline A. Manim
@@ -84,10 +84,12 @@ Draft on the free scratch voice and review the whole film with it. Without macOS
 
 ```sh
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --provider say
-manim -ql --disable_caching scene.py Explainer > review/render.log 2>&1 || tail -30 review/render.log
-grep '^SYNC' review/render.log                    # must print nothing
+manim -ql --disable_caching scene.py Explainer > review/render.log 2>&1 || { tail -30 review/render.log; false; } &&
+! grep '^SYNC' review/render.log &&
 bash "$SKILL/scripts/contact_sheet.sh" media/videos/scene/480p15/Explainer.mp4 review/sheet-1.png 5 4
 ```
+
+The `!` line stops the block and prints every cue that comes late. Fix those first.
 
 The paid step, once the draft passes review and paid voice is allowed (rule 5). `script.json` starts with a placeholder for the voice, so choose one first. The cue words move with the new voice, so the `-ql` render and the SYNC check above come once more. If the user wants no paid voice, leave this step out and finish on the scratch take:
 
@@ -99,9 +101,9 @@ python3 "$SKILL/scripts/narrate.py" script.json --out audio --paid
 Then render and finish:
 
 ```sh
-manim -qh --disable_caching scene.py Explainer > review/render-hq.log 2>&1 || tail -30 review/render-hq.log
-python3 "$SKILL/scripts/finish.py" media/videos/scene/1080p60/Explainer.mp4 dns-explainer.mp4
-bash "$SKILL/scripts/master.sh" dns-explainer.mp4
+manim -qh --disable_caching scene.py Explainer > review/render-hq.log 2>&1 || { tail -30 review/render-hq.log; false; } &&
+python3 "$SKILL/scripts/finish.py" media/videos/scene/1080p60/Explainer.mp4 dns-explainer.mp4 &&
+bash "$SKILL/scripts/master.sh" dns-explainer.mp4 &&
 bash "$SKILL/scripts/verify.sh" dns-explainer.mp4 review/render-hq.log
 ```
 
@@ -135,12 +137,9 @@ npm run music -- --dry-run
 Stop and tell the user these numbers. In pipeline B, show the scratch cut with them and wait for approval of both. Without macOS `say` there is no scratch cut, so get approval of the frozen script and the spending instead, and build the scenes on the paid voice. C needs the approved script and a yes to the spending ([stages.md](references/stages.md)). Then make the paid version:
 
 ```sh
-npm run voice -- --paid
-npm run timeline
-npm run sfx -- --paid
-npm run music -- --paid
-npm run typecheck && npm run render
-npm run master && npm run verify
+npm run voice -- --paid && npm run timeline &&
+npm run sfx -- --paid && npm run music -- --paid &&
+npm run typecheck && npm run render && npm run master && npm run verify
 ```
 
 - Scenes cue on words with `cue(key, "word")`, the frame of that word relative to the segment start. It throws when the word is missing, so a script edit cannot silently break a cue.

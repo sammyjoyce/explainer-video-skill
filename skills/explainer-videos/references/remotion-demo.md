@@ -50,10 +50,12 @@ Sam's demo pinned Remotion 4.0.535, `@remotion/google-fonts` 4.0.535, React 19.3
 
 ```sh
 npm i -D playwright@1.63.0 && npx playwright install chromium
-npm i @remotion/google-fonts@4.0.538      # only when the product's font is a Google font
+npm i @remotion/google-fonts@4.0.538      # only when the product uses a Google font
 ```
 
 Keep every `@remotion/*` package on the same version as `remotion`.
+
+Remotion has a licence of its own. It is free for individuals, non-profits and companies with up to 3 employees, also for commercial films. Larger companies need a paid one ([terms](https://www.remotion.dev/license), read for 4.0.538). If the film is for such a company, tell the user before you start.
 
 ## Project layout
 
@@ -301,9 +303,9 @@ This section's code was checked in a copy of the starter, with `src/shot.tsx`, a
 ## Render, loudness and checks
 
 ```sh
-npx remotion render src/index.ts Film out/launch.mp4 --codec h264 --crf 16
-bash "$SKILL/scripts/master.sh" out/launch.mp4
-bash "$SKILL/scripts/verify.sh" out/launch.mp4
+npx remotion render src/index.ts Film out/launch.mp4 --codec h264 --crf 16 &&
+bash "$SKILL/scripts/master.sh" out/launch.mp4 &&
+bash "$SKILL/scripts/verify.sh" out/launch.mp4 &&
 bash "$SKILL/scripts/contact_sheet.sh" out/launch.mp4 review/sheet-1.png 4 3
 ```
 

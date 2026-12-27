@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Usage: contact_sheet.sh VIDEO OUT.png [COLS] [ROWS]
 # Samples COLS*ROWS evenly spaced frames into one grid image for a first-pass visual review.
+# Tile k, counted from 0, shows the frame at k x duration / tiles, and the timestamp says the same.
 # Timestamps are burned in when ffmpeg has the drawtext filter (Homebrew's ffmpeg-full does).
 # Always write to a NEW filename per review round: image viewers can serve a stale image if the path is reused.
 set -euo pipefail
@@ -15,6 +16,6 @@ else
   echo "contact_sheet: ffmpeg has no drawtext filter, so frames carry no timestamps" >&2
 fi
 ffmpeg -v error -y -i "$video" -vf \
-  "fps=${n}/${dur},scale=640:-1,${stamp}tile=${cols}x${rows}:padding=4" \
+  "fps=${n}/${dur}:round=up,scale=640:-1,${stamp}tile=${cols}x${rows}:padding=4" \
   -frames:v 1 "$out"
 echo "$out"

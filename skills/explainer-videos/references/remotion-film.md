@@ -23,7 +23,7 @@ A narrated, illustrated film with sound design and a chapter-aware score, built 
 | Tool | Version | Note |
 |---|---|---|
 | Node | 24.22.2 or 26.8.1 | |
-| `remotion`, `@remotion/cli` | 4.0.538 | Pinned in the starter's `package.json` |
+| `remotion`, `@remotion/cli` | 4.0.538 | Pinned in the starter's `package.json`. Larger companies need a paid licence, see below |
 | `react`, `react-dom` | 19.3.1 | `@types/react` 19.3.0 |
 | TypeScript | 5.9.3 | |
 | Python | 3.9+ | The skill's scripts use the standard library only |
@@ -31,6 +31,8 @@ A narrated, illustrated film with sound design and a chapter-aware score, built 
 | macOS `say` | | Free scratch voice |
 | ElevenLabs | Paid | Voice, sound effects, music. Key in `ELEVENLABS_API_KEY` |
 | Refero MCP | Optional | Style research for art direction. Install with `claude mcp add --transport http refero https://api.refero.design/mcp` |
+
+Remotion has a licence of its own. It is free for individuals, non-profits and companies with up to 3 employees, also for commercial films. Larger companies need a paid one ([terms](https://www.remotion.dev/license), read for 4.0.538). If the film is for such a company, tell the user before you start.
 
 Sam bundled Inter (Latin WOFF2, OFL) in `public/fonts/`. Bundle whichever font the art direction picks, so every render machine draws the same type. The starter's `FONT` stack falls back to system fonts.
 
@@ -83,12 +85,13 @@ Judge each version at full resolution. Then check that the focal object still re
 
 ## The video-skill design package
 
-`video-skill` drafted the storyboard, design spec and progress file for Sam's film. Install it per project:
+`video-skill` drafted the storyboard, design spec and progress file for Sam's film. It is a skill by somebody else and you don't need it: [stages.md](stages.md) covers the same steps. Ask the user before you install it. This takes the commit that was read for this guide (it only writes documents) into the project. Run it from the project root:
 
 ```sh
-git clone --depth 1 https://github.com/promptmetrics/video-skill /tmp/video-skill
-mkdir -p .claude/skills && cp -R /tmp/video-skill .claude/skills/video-skill     # from the project root
-rm -rf .claude/skills/video-skill/.git
+D=$(mktemp -d) &&
+git clone -q https://github.com/promptmetrics/video-skill "$D/repo" &&
+git -C "$D/repo" checkout -q 544723f3c185ffa67d158958eb1d0fee128a1781 &&
+mkdir -p .claude/skills && cp -R "$D/repo/skills/video-skill" .claude/skills/
 ```
 
 - Copy the whole folder. One skill installer copied only `SKILL.md` and dropped the files beside it.
@@ -232,7 +235,7 @@ npm run typecheck && npm run render
 - Switching provider swaps every clip, so the first paid dry run lists every segment.
 - `narrate.py` keeps every take in `public/audio/.takes/`, keyed by text, voice, model and settings. Running `voice:scratch` after paying swaps the scratch takes back in, and the next `npm run voice` restores the paid takes without a new charge. The dry run says which segments it would restore. Never delete `.takes/`.
 
-- An edited segment regenerates alone. `npm run voice -- --redo ch3_reveal --paid` re-takes a clip you don't like.
+- An edited segment regenerates alone. `npm run voice -- --redo ch3_reveal --paid` re-takes a clip you don't like. A retake is bought again, so the user's yes has to cover it too.
 - Listen to the clips, or at least check durations, before re-timing. `python3 "$SKILL/scripts/loudness.py" public/audio/*.mp3` prints duration, LUFS and true peak per clip. Note the narration's typical LUFS. Sound effects and music are normalised to it.
 
 ## Sound effects
@@ -241,11 +244,11 @@ Sam's prompt to add them:
 
 > This is great! But it needs sound effects. see https://github.com/elevenlabs/skills/tree/main/sound-effects and include them in a new generated video and sebd to `<device>` again
 
-Plan the mix before generating. Sam's first pass was too loud. Prompts, the soft palette and the loudness rules are in [audio.md](audio.md). Generate into `public/` so `staticFile()` can reach the clips:
+Plan the mix before generating. Sam's first pass was too loud. Prompts, the soft palette and the loudness rules are in [audio.md](audio.md). Generate into `public/` so `staticFile()` can reach the clips. The yes to the voice doesn't cover the effects, so tell the user what the dry run lists and wait for theirs:
 
 ```sh
 npm run sfx -- --dry-run
-npm run sfx -- --target -23 --paid    # --target: the narration's LUFS
+npm run sfx -- --target -23 --paid    # --target: LUFS of the narration
 ```
 
 Every clip lands at the narration's loudness, so a placement level is dB relative to the voice. Sam's placement rules, verbatim from his `sfx.ts` header:
@@ -318,11 +321,12 @@ EOF
 
 - Each chunk must be 3 to 120 s, and `music.py` rejects anything else. Split a long chapter into two chunks.
 - The end-card chunk is `--outro` long, so set `--outro` to 3 s or more. Sam's end cards ran 15 s.
-- Re-run the snippet and regenerate whenever the timeline changes length.
+- When the timeline changes length, re-run the snippet. A new length means a new score that is bought again, so it needs a new dry run and a new yes. Settle the length first.
+- Tell the user the seconds the dry run names and wait for their yes. The yes to voice or effects doesn't cover the score.
 
 ```sh
 npm run music -- --dry-run
-npm run music -- --target -23 --paid
+npm run music -- --target -23 --paid    # only after that yes
 ```
 
 Then set `const MUSIC: string | null = "audio/music.mp3";` in `Film.tsx`. `duck.ts` holds the score at -17 dB under speech, lifts it to -11 dB in pauses of 45 frames or more, and to -8 dB after the last line. It needs no edits. The constants and the alternatives are in [audio.md](audio.md). The score alone cost 3,792 ElevenLabs credits on Sam's film, planned at about $1.40.
@@ -330,13 +334,15 @@ Then set `const MUSIC: string | null = "audio/music.mp3";` in `Film.tsx`. `duck.
 ## Master and verify
 
 ```sh
-npm run render
-npm run master            # static gain to -16 LUFS, limiter at -2 dBFS, in place
-bash "$SKILL/scripts/contact_sheet.sh" out/film.mp4 review/sheet-N.png 4 3
-npm run verify            # h264, aac, A/V drift <= 1.5 s, -16 +/- 1 LUFS, true peak <= -1 dBTP
+npm run render &&
+npm run master &&
+bash "$SKILL/scripts/contact_sheet.sh" out/film.mp4 review/sheet-N.png 4 3 &&
+npm run verify &&
 ffmpeg -hide_banner -nostats -i out/film.mp4 -af volumedetect -f null - 2>&1 | grep max_volume   # below 0 dB
 ```
 
+- The lines hang together with `&&`, because a failed render leaves the old film in `out/`.
+- `npm run master` applies a static gain to -16 LUFS and a limiter at -2 dBFS, in place. `npm run verify` checks h264, aac, A/V drift up to 1.5 s, -16 LUFS within 1 LU and true peak at or below -1 dBTP.
 - `master.sh` avoids `loudnorm` on purpose. Its dynamic mode can pump the score against the ducking curve.
 - `verify.sh` exits 1 on any FAIL. Fix the cause and re-run before delivery. Skip its log argument here. The `SYNC` check is for Manim renders.
 - Listen for the music sitting audibly lower under speech than in pauses. Sam's final mix measured -16.3 LUFS and -1.7 dBTP, with the music 16.5 LU under the narration and 11.7 LU under in pauses. If a section sounds wrong, `MUSIC_CURVE` in `duck.ts` holds the automation in dB per frame.

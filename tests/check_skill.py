@@ -79,13 +79,21 @@ def check_flags(doc, scripts):
                     fail(f"{doc.relative_to(ROOT)}:{n}: {flag} is not a flag of {', '.join(named)}")
 
 
-def check_spending(doc):
-    """No command block buys by surprise: a film crate names its media mode, and a retake doesn't stand below a first purchase."""
+def check_blocks(doc):
+    """No command block buys by surprise (a film crate names its media mode, a retake doesn't stand below a first purchase) or goes on after a failed render."""
     for n, block in enumerate(re.findall(r"^```\w*\n(.*?)^```", doc.read_text(), re.S | re.M), 1):
         paid = [line for line in block.splitlines() if "--paid" in line and not line.startswith("#")]
         if len(paid) > 1 and any("--redo" in line for line in paid):
             fail(f"{doc.relative_to(ROOT)}, block {n}: a paid retake stands below another purchase; give it a block of its own")
         for line in block.splitlines():
+            if re.search(r"\|\| tail\b", line):
+                fail(f"{doc.relative_to(ROOT)}, block {n}: `|| tail` hides a failed render, and the next lines take the old film; write `|| {{ tail ...; false; }}`")
+            if re.search(r"\bnpx skills add\b", line) and doc.is_relative_to(SKILL):
+                fail(f"{doc.relative_to(ROOT)}, block {n}: `npx skills add` fetches instructions nobody has read; pin a commit")
+            if re.search(r"\s#[^\"]*'", line) or re.match(r"#[^']*'[^']*$", line):
+                fail(f"{doc.relative_to(ROOT)}, block {n}: an apostrophe in a comment opens a quote in an interactive zsh; write it without")
+            if re.search(r"&&\s+#", line):
+                fail(f"{doc.relative_to(ROOT)}, block {n}: a comment after `&&` is a command in an interactive zsh; put it above the block")
             if re.search(r"cargo run -p\W+(psychopomp-\$|<scene)", line) and "PSYCHOPOMP_MEDIA=" not in line:
                 fail(f"{doc.relative_to(ROOT)}, block {n}: `cargo run` of a film crate without PSYCHOPOMP_MEDIA buys clips")
 
@@ -127,7 +135,7 @@ def main():
         if doc.exists():
             check_links(doc)
             check_flags(doc, scripts)
-            check_spending(doc)
+            check_blocks(doc)
     linked = {(skill_md.parent / t.partition("#")[0]).resolve() for t in LINK.findall(text)}
     for ref in (SKILL / "references").glob("*.md"):
         if ref.resolve() not in linked:

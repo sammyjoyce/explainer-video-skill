@@ -95,8 +95,8 @@ Tracer for A, in a scratch folder. `assets/script.json` has three short segments
 mkdir -p tracer/review && cd tracer
 cp "$SKILL/assets/script.json" "$SKILL/assets/manim/scene.py" "$SKILL/scripts/narrated.py" .
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --provider say
-manim -ql --disable_caching scene.py Explainer > review/render.log 2>&1 || tail -30 review/render.log
-grep '^SYNC' review/render.log                              # expect no output
+manim -ql --disable_caching scene.py Explainer > review/render.log 2>&1 || { tail -30 review/render.log; false; } &&
+! grep '^SYNC' review/render.log
 ```
 
 Tracer for B and C. The starter's npm scripts find the skill at `${EXPLAINER_SKILL:-$HOME/.claude/skills/explainer-videos}`, so export `EXPLAINER_SKILL` if it lives elsewhere.
@@ -320,8 +320,8 @@ The product-demo brief Sam sent, verbatim. It is the most reusable prompt in thi
 **A.** Draft at 480p15.
 
 ```sh
-manim -ql --disable_caching scene.py Explainer > review/render.log 2>&1 || tail -30 review/render.log
-grep '^SYNC' review/render.log                              # expect no output
+manim -ql --disable_caching scene.py Explainer > review/render.log 2>&1 || { tail -30 review/render.log; false; } &&
+! grep '^SYNC' review/render.log &&
 bash "$SKILL/scripts/contact_sheet.sh" media/videos/scene/480p15/Explainer.mp4 review/sheet-1.png 5 4
 ```
 
@@ -386,6 +386,8 @@ D runs `PSYCHOPOMP_MEDIA=plan` first. See [psychopomp.md](psychopomp.md). Models
 
 **Per pipeline.** A has an optional soft section whoosh of about 1.2 s at section titles, placed with `self.add_sound("audio/sfx/soft_whoosh.mp3", gain=-17)` right after the `at()` that lands the title. Sam's line used `gain=-8`, his level for a raw, unnormalised clip. `sfx.py` normalises clips to the narration's loudness, so start at -17. B has a full SFX pass. C has none. D has SFX and no music.
 
+Run the dry run first and tell the user what it lists. The line with `--paid` waits for their yes to that:
+
 ```sh
 python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx --dry-run
 python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx --paid            # Remotion: --out public/sfx
@@ -415,6 +417,8 @@ The reference was Kurzgesagt. The agent moved effects from a median of 9.5 dB un
 
 **Per pipeline.** A has an optional bed that `finish.py` ducks, 11 dB under the voice by default. B has a chapter-aware score from one composition plan with a chunk per chapter, ducked by `assets/remotion/src/duck.ts`. C has a light bed that ducks during speech. D has none.
 
+Run the dry run first and tell the user what it lists. The line with `--paid` waits for their yes to that:
+
 ```sh
 python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --dry-run
 python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --paid  # Remotion: write under public/ and set MUSIC in src/Film.tsx
@@ -439,9 +443,9 @@ python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --paid  # Rem
 **A.**
 
 ```sh
-manim -qh --disable_caching scene.py Explainer > review/render-hq.log 2>&1 || tail -30 review/render-hq.log
-grep '^SYNC' review/render-hq.log                           # expect no output
-python3 "$SKILL/scripts/finish.py" media/videos/scene/1080p60/Explainer.mp4 dns-explainer.mp4 --music audio/music.mp3
+manim -qh --disable_caching scene.py Explainer > review/render-hq.log 2>&1 || { tail -30 review/render-hq.log; false; } &&
+! grep '^SYNC' review/render-hq.log &&
+python3 "$SKILL/scripts/finish.py" media/videos/scene/1080p60/Explainer.mp4 dns-explainer.mp4 --music audio/music.mp3 &&
 bash "$SKILL/scripts/master.sh" dns-explainer.mp4
 ```
 

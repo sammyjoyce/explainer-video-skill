@@ -48,11 +48,9 @@ bun scripts/sheet.ts target/hello.json 0.5,1.5,2.7 --theme neutral --shutter   #
 
 The last three commands are the README's tracer. Run them on the machine that will render before any creative work.
 
-Install the repo's two skills for Claude Code with the README's command, or link the folder inside the checkout:
+The checkout brings its two skills along. Link them for Claude Code from inside it, so that they stay at the pinned commit. The README's `npx skills add` would fetch whatever is newest:
 
 ```sh
-npx skills add kitlangton/psychopomp
-# or, inside the checkout:
 mkdir -p .claude && ln -s ../.agents/skills .claude/skills
 ```
 
@@ -258,14 +256,14 @@ Sam's film ran these steps in order, with a `film` binary that wrote the reel an
 ```sh
 FILM=dns-film
 PLAN="scenes/$FILM/$FILM.reel.json"                  # scenes/$FILM/$FILM.plan.json for a single-scene film
-PSYCHOPOMP_MEDIA=plan cargo run -p "psychopomp-$FILM"   # buys nothing. If it lists missing or changed clips, ask before `apply` buys them
-cargo run --release -- plan check "$PLAN" --pops --audio --theme neutral
-cargo run --release -- plan snapshot "$PLAN" "intro@2s,close@40%" review/ --shutter --theme neutral
-cargo run --release -- plan render "$PLAN" "output/$FILM.mp4" --theme neutral --draft   # 1-sample timing pass
+PSYCHOPOMP_MEDIA=plan cargo run -p "psychopomp-$FILM" &&
+cargo run --release -- plan check "$PLAN" --pops --audio --theme neutral &&
+cargo run --release -- plan snapshot "$PLAN" "intro@2s,close@40%" review/ --shutter --theme neutral &&
+cargo run --release -- plan render "$PLAN" "output/$FILM.mp4" --theme neutral --draft &&
 cargo run --release -- plan render "$PLAN" "output/$FILM.mp4" --theme neutral
 ```
 
-`intro` and `close` stand for the film's own chapter names. On a plan without chapters, give seconds, as in `"2,6"`.
+The first line buys nothing. When it lists missing or changed clips, it stops the block: ask before `apply` buys them. `intro` and `close` stand for the film's own chapter names. On a plan without chapters, give seconds, as in `"2,6"`.
 
 - Time queries accept seconds, percentages, chapter names and `chapter@time`. Use `chapter@time` for review stills so a still keeps following its chapter when earlier chapters change length.
 - `--shutter` renders stills with motion blur, as the film will show them **(inferred)**.

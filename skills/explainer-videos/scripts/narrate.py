@@ -136,6 +136,8 @@ def main(argv=None):
     segs = list(script["segments"].items())
     keys = [k for k, _ in segs]
     eleven.check_names(keys)
+    for meta in Path(a.out).glob("*.gen.json"):   # what music.py leaves beside a score. It looks for segments in turn.
+        eleven.check_score(meta.name.removesuffix(".gen.json"), keys)
     if a.provider == "elevenlabs":
         voice = script.get("voice_id", "")
         if not voice or voice.startswith("<"):

@@ -77,7 +77,7 @@ The skill has no tempo option. Pipeline B sped its takes with ffmpeg `atempo=1.1
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --provider say                   # free scratch take
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --provider say --say-voice Karen # en-AU, as pipeline B
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --dry-run                        # what would be billed
-python3 "$SKILL/scripts/narrate.py" script.json --out audio --paid                           # paid take, only after the user's yes
+python3 "$SKILL/scripts/narrate.py" script.json --out audio --paid                           # paid take, only after a yes from the user
 ```
 
 A retake is bought again, so the user's yes has to cover it too:
@@ -116,6 +116,8 @@ Listen to the clips, or at least check the durations `narrate.py` prints, before
   "chime_final": {"prompt": "Gentle warm three note chime, uplifting, soft mallets", "seconds": 2.2, "influence": 0.5}
 }}
 ```
+
+Run the dry run first and tell the user what it lists. The line with `--paid` waits for their yes to that:
 
 ```sh
 python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx --dry-run          # Manim; use --out public/sfx for Remotion
@@ -244,6 +246,8 @@ Give each chapter its own chunk, so the music changes with the film. Each chunk 
 Set each `duration_ms` from the chapter's frames in `timeline.json` (Remotion) or the draft render's segment times (Manim). The chunks must sum to at least the video length.
 
 ### Generate
+
+Run the dry run first and tell the user what it lists. The line with `--paid` waits for their yes to that:
 
 ```sh
 python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --dry-run     # cached, or seconds it would generate

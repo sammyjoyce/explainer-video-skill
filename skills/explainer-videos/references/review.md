@@ -19,7 +19,7 @@ How to check a render, take the user's feedback in rounds, and keep Sam's lesson
 
 A render that finishes proves the code runs, not that it looks right. Review rendered frames, never code.
 
-1. Render a draft with its log in `review/`. For Manim, `manim -ql --disable_caching scene.py Explainer > review/render.log 2>&1 || tail -30 review/render.log` prints the log's tail only when the render fails.
+1. Render a draft with its log in `review/`. For Manim, `manim -ql --disable_caching scene.py Explainer > review/render.log 2>&1 || { tail -30 review/render.log; false; }` prints the log's tail only when the render fails, and still counts as failed. Stop there, because the old film is still in `media/`.
 2. Check the log. For Manim, `grep '^SYNC' review/render.log` must print nothing. Judge success by the exit code and `^SYNC` lines, not by grepping for "Error", which also matches on-screen text. For Remotion, a missing cue word makes `cue()` throw, so the render fails loudly.
 3. Make a contact sheet under a new filename.
 4. Read the sheet with the Read tool.

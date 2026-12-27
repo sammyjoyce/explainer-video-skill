@@ -60,9 +60,9 @@ SKILL=~/.claude/skills/explainer-videos
 mkdir -p review
 cp "$SKILL/assets/script.json" "$SKILL/assets/manim/scene.py" "$SKILL/scripts/narrated.py" .
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --provider say
-manim -ql --disable_caching scene.py Explainer > review/render.log 2>&1 || tail -30 review/render.log
-python3 "$SKILL/scripts/finish.py" media/videos/scene/480p15/Explainer.mp4 explainer.mp4
-bash "$SKILL/scripts/master.sh" explainer.mp4
+manim -ql --disable_caching scene.py Explainer > review/render.log 2>&1 || { tail -30 review/render.log; false; } &&
+python3 "$SKILL/scripts/finish.py" media/videos/scene/480p15/Explainer.mp4 explainer.mp4 &&
+bash "$SKILL/scripts/master.sh" explainer.mp4 &&
 bash "$SKILL/scripts/verify.sh" explainer.mp4 review/render.log
 ```
 
@@ -79,7 +79,7 @@ bash tests/smoke_manim.sh
 bash tests/smoke_remotion.sh
 ```
 
-The 29 unit tests take about 6 seconds and need no network. `check_skill.py` checks the skill's structure and docs. `smoke_manim.sh` renders a full Manim film with the scratch voice. Set `MANIM=/path/to/manim` if `manim` is not on `PATH`. `smoke_remotion.sh` runs `npm install` and renders a full Remotion film.
+The 33 unit tests take about 6 seconds and need no network. `check_skill.py` checks the skill's structure and docs. `smoke_manim.sh` renders a full Manim film with the scratch voice. Set `MANIM=/path/to/manim` if `manim` is not on `PATH`. `smoke_remotion.sh` runs `npm install` and renders a full Remotion film.
 
 The unit tests replace the ElevenLabs API with a fake that returns real MP3 audio. They check caching, take restores, dry runs, stitching retries, normalisation, mastering and verification without a key. The smoke tests need macOS for `say`.
 

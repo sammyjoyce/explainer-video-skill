@@ -58,7 +58,12 @@ def main(argv=None):
     body = json.loads(Path(a.request).read_text())
     check(body)
     out = Path(a.out)
+    if out.stem.lower().endswith(".raw"):
+        sys.exit(f"{out.name} is the name of the raw take of {out.stem[:-4]}.mp3. Choose another --out.")
     raw, meta = out.with_suffix(".raw.mp3"), out.with_suffix(".gen.json")
+    narration = out.parent / "timing.json"
+    if narration.exists():
+        eleven.check_score(out.stem, json.loads(narration.read_text()))
     tag = hashlib.sha1(json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]
     fresh = raw.exists() and meta.exists() and json.loads(meta.read_text()).get("hash") == tag
     if a.dry_run:

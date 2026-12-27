@@ -1,8 +1,10 @@
+import os
+import shutil
 import subprocess
 import unittest
 from pathlib import Path
 
-from support import SCRIPTS, fake_render, streams, tone, workdir
+from support import SCRIPTS, env, fake_render, streams, tone, workdir
 
 import loudness
 
@@ -45,6 +47,34 @@ class FinishingTest(unittest.TestCase):
             self.assertEqual(r.returncode, 1)
             self.assertIn("FAIL  integrated loudness", r.stdout)
             self.assertIn("FAIL  no SYNC lines", r.stdout)
+
+    def test_master_leaves_other_films_alone(self):
+        with workdir() as tmp:
+            film = fake_render(tmp / "film.mp4", seconds=3)
+            (tmp / "film.master.mp4").write_bytes(b"another cut")
+            r = sh("bash", SCRIPTS / "master.sh", film)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual((tmp / "film.master.mp4").read_bytes(), b"another cut")
+            self.assertEqual(sorted(p.name for p in tmp.iterdir()), ["film.master.mp4", "film.mp4"])
+            before = film.read_bytes()
+            (tmp / "ffmpeg").write_text("#!/bin/sh\ncase \"$*\" in *-movflags*) exit 1;; esac\nexec " + shutil.which("ffmpeg") + " \"$@\"\n")
+            (tmp / "ffmpeg").chmod(0o755)
+            with env(PATH=f"{tmp}:{os.environ['PATH']}"):
+                self.assertNotEqual(sh("bash", SCRIPTS / "master.sh", film).returncode, 0)
+            self.assertEqual(film.read_bytes(), before, "a failed pass keeps the film")
+            self.assertEqual(sorted(p.name for p in tmp.iterdir()), ["ffmpeg", "film.master.mp4", "film.mp4"])
+
+    def test_each_tile_shows_the_moment_its_time_names(self):
+        with workdir() as tmp:
+            # The picture gets brighter by 20 steps a second, so its brightness is a clock.
+            sh("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:size=64x36:rate=30:duration=12,format=gray,geq=lum='T*20'",
+               "-c:v", "libx264", "-crf", "1", "-color_range", "pc", tmp / "clock.mp4")
+            r = sh("bash", SCRIPTS / "contact_sheet.sh", tmp / "clock.mp4", tmp / "sheet.png", 3, 2)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            for k in range(6):   # 6 tiles over 12 s: 0, 2, 4, 6, 8, 10 s
+                x, y = k % 3 * 644 + 400, k // 3 * 364 + 250
+                shade = subprocess.run(["ffmpeg", "-v", "error", "-i", str(tmp / "sheet.png"), "-vf", f"crop=16:16:{x}:{y},format=gray,scale=1:1", "-f", "rawvideo", "-"], capture_output=True).stdout[0]
+                self.assertAlmostEqual(shade / 20, 2 * k, delta=0.5, msg=f"tile {k}")
 
     def test_contact_sheet_tiles_frames(self):
         with workdir() as tmp:
