@@ -1,6 +1,6 @@
 ---
 name: explainer-videos
-description: "Produces narrated explainer videos end to end: brief, script, storyboard, ElevenLabs narration with word timings, animation timed to the words (Manim, Remotion or Psychopomp), sound effects, a ducked music bed, captions, loudness mastering and a verified MP4. Use when asked to make an explainer video, animated walkthrough, narrated Manim video, 3Blue1Brown-style visualization, illustrated or Kurzgesagt-style film, product demo or launch video, motion-graphics piece, or to cut and tighten a screen recording."
+description: "Produces narrated explainer videos: script, storyboard, ElevenLabs voice, animation timed to the words, sound, captions, MP4. Use for an explainer, animated walkthrough, 3Blue1Brown-style film, product demo, launch film or tightening a recording."
 compatibility: "Needs ffmpeg and ffprobe, Python 3, and ELEVENLABS_API_KEY for paid audio. Pipelines add Manim Community Edition, Node.js for Remotion, or Rust for Psychopomp."
 ---
 
