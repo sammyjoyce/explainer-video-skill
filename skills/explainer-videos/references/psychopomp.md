@@ -41,7 +41,7 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh     # Rust toolch
 brew install oven-sh/bun/bun                                        # only for scripts/sheet.ts
 git clone https://github.com/kitlangton/psychopomp && cd psychopomp
 git checkout a32d347d5bf5d901cc66c738ed126b62411072bb     # the commit this file was checked against
-cargo run -p psychopomp-hello
+cargo run -p psychopomp-hello --bin psychopomp-hello
 cargo run --release -- plan render target/hello.json output/hello.mp4 --theme neutral
 bun scripts/sheet.ts target/hello.json 0.5,1.5,2.7 --theme neutral --shutter   # stills without encoding
 ```
