@@ -359,6 +359,11 @@ Sam's feedback prompts, verbatim, how to read them, and how to apply them are in
 python3 "$SKILL/scripts/narrate.py" --list-voices
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --dry-run       # billable characters, no API calls
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --paid          # after the yes. Remotion: --out public/audio, then npm run timeline
+```
+
+A retake is bought again, so the user's yes has to cover it too:
+
+```sh
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --redo intro2 --paid    # re-take one segment
 ```
 

@@ -183,7 +183,7 @@ His three effects, verbatim:
 
 Narration came out as `mp3_44100_192`. Per clip, the film ran `loudnorm=I=-16:TP=-1.5:LRA=11` at 48 kHz mono, 160k, before the mix. Effects got their own treatment, unlike the other pipelines. Each was trimmed to 3 ms before its onset (the first sample above 2% of peak), normalised to a peak of 0.5, given a 60 ms fade, and placed between -24 and -14 dB.
 
-Every paid clip goes through the media cache. `PSYCHOPOMP_MEDIA=plan` lists what would be generated and its cost without calling the API, and exits 1 while anything needs generating. The default, `apply`, generates missing clips. `draft` voices every line with macOS `say` stand-ins for free. The next `plan` run lists the drafts as `~` (replace), so the paid run regenerates them. Cache keys are the first 16 hex characters of a SHA-256 over the canonical spec, so changing a word or the voice regenerates that clip.
+Every paid clip goes through the media cache. `PSYCHOPOMP_MEDIA=plan` lists what would be generated and its cost without calling the API, and exits 1 while anything needs generating. The default, `apply`, buys missing and changed clips, so a plain `cargo run` of a film crate spends money. Always write the mode: `plan` everywhere, `apply` only for what the user has said yes to. Once every clip is there, `plan` writes the film's plan just like `apply` does. `draft` voices every line with macOS `say` stand-ins for free. The next `plan` run lists the drafts as `~` (replace), so the paid run regenerates them. Cache keys are the first 16 hex characters of a SHA-256 over the canonical spec, so changing a word or the voice regenerates that clip.
 
 Sam's declarations used a `SoundEffect` struct. At `a32d347d`, each effect is one `media.sfx` call and each line one `media.say` call. Put the direction tag at the start of each line. Sam's narrator chain compiles unchanged:
 
@@ -204,7 +204,7 @@ With the crate from [Create the film crate](#create-the-film-crate):
 FILM=dns-film
 PSYCHOPOMP_MEDIA=plan cargo run -p "psychopomp-$FILM"     # billable characters and seconds, calls nothing
 # Tell the user what the plan would buy, and go on only after their yes. A key in the environment is none.
-cargo run -p "psychopomp-$FILM"                            # generates and locks media, then writes the plan
+PSYCHOPOMP_MEDIA=apply cargo run -p "psychopomp-$FILM"    # buys and locks the missing or changed clips, then writes the plan
 ```
 
 Sam's run estimated 4,317 characters in the dry run before spending anything. The locks recorded 5,610 credits (6,685 by the account counter), and the agent estimated the cost at under US$2. Voice and effect prompting in general is in [audio.md](audio.md).
@@ -241,7 +241,7 @@ Each chapter's length comes from its narration. Beats call `at()` with a spoken 
 From Psychopomp's `AGENTS.md`, reordered. Angle brackets are its placeholders and square brackets its options, so read this as a synopsis:
 
 ```text
-cargo run -p <scene-crate>                                   # write a plan or reel
+PSYCHOPOMP_MEDIA=plan cargo run -p <scene-crate>             # write a plan or reel. Buys nothing, exits 1 while clips are missing
 cargo run --release -- plan validate <plan-or-reel.json>
 cargo run --release -- plan motion-gate <plan-or-reel.json>
 cargo run --release -- plan check <plan-or-reel.json> [--pops] [--audio] --theme neutral
@@ -258,7 +258,7 @@ Sam's film ran these steps in order, with a `film` binary that wrote the reel an
 ```sh
 FILM=dns-film
 PLAN="scenes/$FILM/$FILM.reel.json"                  # scenes/$FILM/$FILM.plan.json for a single-scene film
-cargo run -p "psychopomp-$FILM"
+PSYCHOPOMP_MEDIA=plan cargo run -p "psychopomp-$FILM"   # buys nothing. If it lists missing or changed clips, ask before `apply` buys them
 cargo run --release -- plan check "$PLAN" --pops --audio --theme neutral
 cargo run --release -- plan snapshot "$PLAN" "intro@2s,close@40%" review/ --shutter --theme neutral
 cargo run --release -- plan render "$PLAN" "output/$FILM.mp4" --theme neutral --draft   # 1-sample timing pass

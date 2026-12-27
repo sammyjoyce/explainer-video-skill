@@ -78,6 +78,11 @@ python3 "$SKILL/scripts/narrate.py" script.json --out audio --provider say      
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --provider say --say-voice Karen # en-AU, as pipeline B
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --dry-run                        # what would be billed
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --paid                           # paid take, only after the user's yes
+```
+
+A retake is bought again, so the user's yes has to cover it too:
+
+```sh
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --redo intro2,core3 --paid       # re-take named segments
 ```
 
@@ -116,6 +121,11 @@ Listen to the clips, or at least check the durations `narrate.py` prints, before
 python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx --dry-run          # Manim; use --out public/sfx for Remotion
 python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx --paid
 python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx --target -21    # when the narration measures -21 LUFS
+```
+
+A retake is bought again, so the user's yes has to cover it too:
+
+```sh
 python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx --redo soft_tick --paid
 ```
 
@@ -239,6 +249,11 @@ Set each `duration_ms` from the chapter's frames in `timeline.json` (Remotion) o
 python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --dry-run     # cached, or seconds it would generate
 python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --paid
 python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --target -21    # when the narration measures -21 LUFS
+```
+
+A retake is bought again, so the user's yes has to cover it too:
+
+```sh
 python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --redo --paid   # new take of the same request
 ```
 

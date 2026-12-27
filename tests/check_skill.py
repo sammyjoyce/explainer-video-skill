@@ -3,7 +3,8 @@
 
 Checks: frontmatter, SKILL.md length, links and anchors, every reference and script reachable
 from SKILL.md, script flags named in the docs exist in the scripts, placeholder voice IDs, no
-key-shaped strings or personal paths, and no private terms in the working tree's text files.
+command block that buys by surprise, no key-shaped strings or personal paths, and no private
+terms in the working tree's text files.
 Private terms are read from $EXPLAINER_PRIVATE_TERMS, by default
 ~/.config/explainer-video-skill/private-terms, one per line. The list never lives in the repo.
 """
@@ -78,6 +79,17 @@ def check_flags(doc, scripts):
                     fail(f"{doc.relative_to(ROOT)}:{n}: {flag} is not a flag of {', '.join(named)}")
 
 
+def check_spending(doc):
+    """No command block buys by surprise: a film crate names its media mode, and a retake doesn't stand below a first purchase."""
+    for n, block in enumerate(re.findall(r"^```\w*\n(.*?)^```", doc.read_text(), re.S | re.M), 1):
+        paid = [line for line in block.splitlines() if "--paid" in line and not line.startswith("#")]
+        if len(paid) > 1 and any("--redo" in line for line in paid):
+            fail(f"{doc.relative_to(ROOT)}, block {n}: a paid retake stands below another purchase; give it a block of its own")
+        for line in block.splitlines():
+            if re.search(r"cargo run -p\W+(psychopomp-\$|<scene)", line) and "PSYCHOPOMP_MEDIA=" not in line:
+                fail(f"{doc.relative_to(ROOT)}, block {n}: `cargo run` of a film crate without PSYCHOPOMP_MEDIA buys clips")
+
+
 def check_private_terms():
     terms_file = Path(os.environ.get("EXPLAINER_PRIVATE_TERMS", Path.home() / ".config/explainer-video-skill/private-terms"))
     if not terms_file.exists():
@@ -115,6 +127,7 @@ def main():
         if doc.exists():
             check_links(doc)
             check_flags(doc, scripts)
+            check_spending(doc)
     linked = {(skill_md.parent / t.partition("#")[0]).resolve() for t in LINK.findall(text)}
     for ref in (SKILL / "references").glob("*.md"):
         if ref.resolve() not in linked:
