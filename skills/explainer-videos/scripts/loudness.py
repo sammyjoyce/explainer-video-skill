@@ -19,7 +19,7 @@ def duration(path):
 
 def measure(path):
     """(integrated LUFS, true peak dBTP). Clips too short or quiet to gate report SILENT_LUFS."""
-    log = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-af", "ebur128=peak=true:framelog=quiet",
+    log = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-vn", "-af", "ebur128=peak=true:framelog=quiet",
                           "-f", "null", "-"], capture_output=True, text=True).stderr
     lufs = re.findall(r"^ +I: +(-?[0-9.]+|-inf|nan) LUFS", log, re.M)
     peak = re.findall(r"^ +Peak: +(-?[0-9.]+|-inf) dBFS", log, re.M)

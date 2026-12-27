@@ -92,9 +92,9 @@ A missing key is a WARN, because the tracer and the scratch voice need none. If 
 Tracer for A, in a scratch folder. `assets/script.json` has three short segments. The scratch voice needs macOS `say`.
 
 ```sh
-mkdir -p tracer/review && cd tracer
-cp "$SKILL/assets/script.json" "$SKILL/assets/manim/scene.py" "$SKILL/scripts/narrated.py" .
-python3 "$SKILL/scripts/narrate.py" script.json --out audio --provider say
+mkdir tracer && cd tracer && mkdir review &&
+cp "$SKILL/assets/script.json" "$SKILL/assets/manim/scene.py" "$SKILL/scripts/narrated.py" . &&
+python3 "$SKILL/scripts/narrate.py" script.json --out audio --provider say &&
 manim -ql --disable_caching scene.py Explainer > review/render.log 2>&1 || { tail -30 review/render.log; false; } &&
 ! grep '^SYNC' review/render.log
 ```
@@ -102,9 +102,9 @@ manim -ql --disable_caching scene.py Explainer > review/render.log 2>&1 || { tai
 Tracer for B and C. The starter's npm scripts find the skill at `${EXPLAINER_SKILL:-$HOME/.claude/skills/explainer-videos}`, so export `EXPLAINER_SKILL` if it lives elsewhere.
 
 ```sh
-mkdir -p tracer/review && cd tracer
-cp -R "$SKILL/assets/remotion/." . && cp "$SKILL/assets/script.json" .
-npm install
+mkdir tracer && cd tracer && mkdir review &&
+cp -R "$SKILL/assets/remotion/." . && cp "$SKILL/assets/script.json" . &&
+npm install &&
 npm run voice:scratch && npm run timeline && npm run typecheck && npm run render
 ```
 

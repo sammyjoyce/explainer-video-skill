@@ -96,7 +96,7 @@ Additions per pipeline:
 
 - **C.** From Sam's demo brief, check for overlapping text, unreadable UI, and timing drift between voice and visuals. Kinetic text shows no more than 6 words at once. UI is real, never faked.
 - **B and D.** The quarter-resolution check above.
-- **All.** Catch the fixes Sam most often had to ask for before he sees the render: the wrong format (explainer versus product demo), examples aimed at the wrong audience, old branding or logo, labels that undercut the video ("demo data", "prototype"), coming-soon features shown as shipped, one UI element in the wrong place, and sound effects too loud.
+- **All.** No frame shows a real person's data, a customer's data or a key. Catch the fixes Sam most often had to ask for before he sees the render: the wrong format (explainer versus product demo), examples aimed at the wrong audience, old branding or logo, labels that undercut the video ("demo data", "prototype"), coming-soon features shown as shipped, one UI element in the wrong place, and sound effects too loud.
 
 ## Technical gate with verify.sh
 

@@ -85,6 +85,9 @@ def check_blocks(doc):
         paid = [line for line in block.splitlines() if "--paid" in line and not line.startswith("#")]
         if len(paid) > 1 and any("--redo" in line for line in paid):
             fail(f"{doc.relative_to(ROOT)}, block {n}: a paid retake stands below another purchase; give it a block of its own")
+        for step in re.sub(r"&&\n", "&& ", block).splitlines():
+            if re.search(r"\bcp .*\$SKILL/assets", step) and not re.search(r"\bmkdir [^-\s]\S* && cd ", step):
+                fail(f"{doc.relative_to(ROOT)}, block {n}: the starter is copied without a new folder made in the same `&&` chain, so it can replace the user's files")
         for line in block.splitlines():
             if re.search(r"\|\| tail\b", line):
                 fail(f"{doc.relative_to(ROOT)}, block {n}: `|| tail` hides a failed render, and the next lines take the old film; write `|| {{ tail ...; false; }}`")

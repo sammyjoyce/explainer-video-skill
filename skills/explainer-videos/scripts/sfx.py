@@ -37,10 +37,10 @@ def sound_hash(s):
     return hashlib.sha1(f"{MODEL}|{s['prompt']}|{s['seconds']}|{s['influence']}|{s['loop']}".encode()).hexdigest()[:12]
 
 
-def generate(key, s, dst):
+def generate(key, s):
     body = {"text": s["prompt"], "model_id": MODEL, "duration_seconds": s["seconds"],
             "prompt_influence": s["influence"], "loop": s["loop"]}
-    dst.write_bytes(eleven.request(SFX_PATH, key, body, timeout=180))
+    return eleven.request(SFX_PATH, key, body, timeout=180)
 
 
 def main(argv=None):
@@ -80,7 +80,9 @@ def main(argv=None):
     for name, s in sounds.items():
         src, meta, dst = raw / f"{name}.mp3", raw / f"{name}.json", out / f"{name}.mp3"
         if name in todo:
-            generate(key, s, src)
+            clip = generate(key, s)
+            meta.unlink(missing_ok=True)   # first, so that a break never pairs the new clip with the old request
+            src.write_bytes(clip)
             meta.write_text(json.dumps({"hash": sound_hash(s), **s}))
             print(f"generated {name}")
         loudness.normalize(src, dst, a.target)

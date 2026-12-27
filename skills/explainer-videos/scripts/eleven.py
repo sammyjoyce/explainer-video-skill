@@ -1,6 +1,7 @@
 """ElevenLabs HTTP access shared by narrate.py, sfx.py and music.py. Standard library only."""
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -18,10 +19,10 @@ class ElevenLabsError(RuntimeError):
 
 
 def check_names(names):
-    """Segment and sound names become file names, so none may lead out of the folder."""
-    bad = [n for n in names if not n or n.startswith(".") or "/" in n or "\\" in n]
+    """Names of segments, sounds and scores become file names. Plain characters only: a Mac takes two spellings of an accented letter for one file."""
+    bad = [n for n in names if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*", n)]
     if bad:
-        raise SystemExit(f"Not usable as a file name: {', '.join(map(repr, bad))}. Use names like intro1.")
+        raise SystemExit(f"Not usable as a file name: {', '.join(map(repr, bad))}. Use a-z, 0-9, - _ and . as in intro1.")
     twice = sorted({n for n in names if [m.lower() for m in names].count(n.lower()) > 1})
     if twice:
         raise SystemExit(f"{', '.join(twice)} are one file on a Mac, where upper and lower case don't differ. Rename one.")

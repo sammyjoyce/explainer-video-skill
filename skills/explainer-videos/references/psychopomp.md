@@ -4,7 +4,7 @@ Motion graphics with a crafted look and 60 fps motion blur, written as a small R
 
 The scene program compiles in under a second into a JSON plan or reel. A separate renderer draws every frame on `wgpu` with motion blur and pipes RGBA into ffmpeg. Narration and sound effects are declared in Rust, generated once, and locked in a content-addressed cache.
 
-Psychopomp is early. Its README calls it "an early, thoroughly vibe-coded prototype". The commands below come from its README and `AGENTS.md`. The install, crate and review steps were checked on a Mac at upstream commit `a32d347d` (2026-11-02). A copied example crate compiled, `PSYCHOPOMP_MEDIA=plan` and `draft` ran, `plan validate` and `plan check` passed, `plan snapshot` wrote stills, and a 9.9 s `--draft` render came out at 1920x1080 and 60 fps. Paid generation and a full motion-blur render were not run for this skill. The repo ships its own skills, `psychopomp` and `explainer-motion`, which document the Scene Program API. Load them, and follow them where they differ from this file.
+Psychopomp is early. Its README calls it "an early, thoroughly vibe-coded prototype". The commands below come from its README and `AGENTS.md`. The install, crate and review steps were checked on a Mac at upstream commit `a32d347d` (2026-11-02). A copied example crate compiled, `PSYCHOPOMP_MEDIA=plan` and `draft` ran, `plan validate` and `plan check` passed, `plan snapshot` wrote stills, and a 9.9 s `--draft` render came out at 1920x1080 and 60 fps. Paid generation and a full motion-blur render were not run for this skill. The repo ships its own skills, `psychopomp` and `explainer-motion`, which document the Scene Program API. Load them, and follow them for the API where they differ from this file. For money this file and rule 5 in SKILL.md always win, whatever a command there looks like: `PSYCHOPOMP_MEDIA=plan` or `draft` stands in front of every film's `cargo run`, and `apply` only after the user's yes.
 
 ## Contents
 
@@ -39,14 +39,14 @@ bash "$SKILL/scripts/preflight.sh" psychopomp
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh     # Rust toolchain
 . "$HOME/.cargo/env"
 brew install oven-sh/bun/bun                                        # only for scripts/sheet.ts
-git clone https://github.com/kitlangton/psychopomp && cd psychopomp
-git checkout a32d347d5bf5d901cc66c738ed126b62411072bb     # the commit this file was checked against
-cargo run -p psychopomp-hello --bin psychopomp-hello
-cargo run --release -- plan render target/hello.json output/hello.mp4 --theme neutral
+git clone https://github.com/kitlangton/psychopomp && cd psychopomp &&
+git checkout a32d347d5bf5d901cc66c738ed126b62411072bb &&
+cargo run -p psychopomp-hello --bin psychopomp-hello &&
+cargo run --release -- plan render target/hello.json output/hello.mp4 --theme neutral &&
 bun scripts/sheet.ts target/hello.json 0.5,1.5,2.7 --theme neutral --shutter   # stills without encoding
 ```
 
-The last three commands are the README's tracer. Run them on the machine that will render before any creative work.
+The commit is the one this file was checked against. The last three commands are the README's tracer. Run them on the machine that will render before any creative work.
 
 The checkout brings its two skills along. Link them for Claude Code from inside it, so that they stay at the pinned commit. The README's `npx skills add` would fetch whatever is newest:
 
@@ -99,15 +99,15 @@ Start from `scenes/generated-media`. It is the upstream example that declares El
 
 ```sh
 FILM=dns-film
-mkdir -p "scenes/$FILM"
-cp -R scenes/generated-media/Cargo.toml scenes/generated-media/src "scenes/$FILM/"
-sed -i.bak "s/generated-media/$FILM/g" "scenes/$FILM/Cargo.toml" "scenes/$FILM/src/main.rs"
-rm "scenes/$FILM/Cargo.toml.bak" "scenes/$FILM/src/main.rs.bak"
-PSYCHOPOMP_MEDIA=draft cargo run -p "psychopomp-$FILM"
+mkdir "scenes/$FILM" &&
+cp -R scenes/generated-media/Cargo.toml scenes/generated-media/src "scenes/$FILM/" &&
+sed -i.bak "s/generated-media/$FILM/g" "scenes/$FILM/Cargo.toml" "scenes/$FILM/src/main.rs" &&
+rm "scenes/$FILM/Cargo.toml.bak" "scenes/$FILM/src/main.rs.bak" &&
+PSYCHOPOMP_MEDIA=draft cargo run -p "psychopomp-$FILM" &&
 cargo run --release -- plan validate "scenes/$FILM/$FILM.plan.json"
 ```
 
-The `sed` renames the package to `psychopomp-dns-film`, the plan file to `dns-film.plan.json` and the plan id. `PSYCHOPOMP_MEDIA=draft` voices every line with macOS `say` stand-ins, so the copy runs with no key and no cost. At `a32d347d` the copy compiled in about 11 s, the draft wrote a 9.9 s plan, and `plan validate` reported it valid. If a later commit has no `scenes/generated-media`, check out `a32d347d` or copy another scene whose `Cargo.toml` depends on `psychopomp-media`.
+The block stops when the folder is already there, so it never replaces a film. The `sed` renames the package to `psychopomp-dns-film`, the plan file to `dns-film.plan.json` and the plan id. `PSYCHOPOMP_MEDIA=draft` voices every line with macOS `say` stand-ins, so the copy runs with no key and no cost. At `a32d347d` the copy compiled in about 11 s, the draft wrote a 9.9 s plan, and `plan validate` reported it valid. If a later commit has no `scenes/generated-media`, check out `a32d347d` or copy another scene whose `Cargo.toml` depends on `psychopomp-media`.
 
 Then replace the example's voices, lines and choreography in `src/main.rs` with the film's. Keep `Media::open`, the `media.say` and `media.sfx` declarations, `media.finish()` and the file write. For a film with chapters, write a `ReelPlan` with one `ReelSegmentPlan` per chapter to `$FILM.reel.json`, as `scenes/amdahl/src/main.rs` does. The repo's `psychopomp` skill documents the reel workflow.
 

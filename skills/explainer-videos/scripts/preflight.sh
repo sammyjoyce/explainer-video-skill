@@ -8,7 +8,11 @@ fail=0
 ok()   { echo "OK    $*"; }
 warn() { echo "WARN  $*"; }
 bad()  { echo "FAIL  $*"; fail=1; }
-need() { command -v "$1" >/dev/null 2>&1 && ok "$1: $("$1" ${2:---version} 2>&1 | head -1)" || bad "$1 not found${3:+ ($3)}"; }
+need() {
+  local says
+  command -v "$1" >/dev/null 2>&1 || { bad "$1 not found${3:+ ($3)}"; return; }
+  if says=$("$1" "${2:---version}" 2>&1); then ok "$1: $(head -1 <<<"$says")"; else bad "$1 is there but doesn't run: $(tail -1 <<<"$says")"; fi
+}
 wants() { [ "$want" = all ] || [ "$want" = "$1" ]; }
 
 need ffmpeg -version "brew install ffmpeg-full"
@@ -24,7 +28,7 @@ if command -v ffmpeg >/dev/null; then
   grep -q libx264 <<<"$encoders" && ok "encoder libx264" || bad "ffmpeg lacks libx264"
 fi
 
-if [ -n "${ELEVENLABS_API_KEY:-}${XI_API_KEY:-}" ] || grep -qs '^ *\(export \)\?ELEVENLABS_API_KEY=' .env.local .env; then
+if [ -n "${ELEVENLABS_API_KEY:-}${XI_API_KEY:-}" ] || grep -Eqs "^ *(export +)?ELEVENLABS_API_KEY *= *[\"']?[^\"' ]" .env.local .env; then
   ok "ElevenLabs key present"
 elif [ -n "${ELEVEN_API_KEY:-}" ]; then
   warn "ELEVEN_API_KEY is set but the scripts read ELEVENLABS_API_KEY. Paid steps will stop; the scratch voice works"

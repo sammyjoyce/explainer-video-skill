@@ -49,7 +49,7 @@ class NarrateTest(unittest.TestCase):
         self.assertIn("2 of 2 segments to generate, 24 billable characters", out)
 
     def test_a_name_that_leads_out_of_the_folder_is_refused_before_anything_is_written(self):
-        for name in ("../x", "a/b", "a\\b", ".hidden", ""):
+        for name in ("../x", "a/b", "a\\b", ".hidden", "", "caf\u00e9", "cafe\u0301", "two words"):
             with self.subTest(name), workdir(), env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), \
                     mock.patch.object(eleven, "request", side_effect=AssertionError("asked the API")):
                 write_script({"intro1": "Fine.", name: "Hello there."})
@@ -131,6 +131,73 @@ class NarrateTest(unittest.TestCase):
             self.assertIn("restored a", run())
             self.assertEqual(len(fake.bodies), 2)
             self.assertEqual((tmp / "audio" / "a.mp3").read_bytes(), paid)
+
+    def test_two_segments_with_the_same_words_keep_a_recording_each(self):
+        def request(path, key, body=None, **_):
+            return fake_tts_response(body["text"], seconds=next(lengths))
+        def audio():
+            return [Path(f"audio/{k}.mp3").read_bytes() for k in ("a", "b")], json.loads(Path("audio/timing.json").read_text())
+        for older in (False, True):   # older: one take for both, as before takes carried the name of their segment
+            lengths = iter((1.0, 2.0, 3.0, 3.0))
+            with self.subTest(older=older), workdir(), env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), mock.patch.object(eleven, "request", request):
+                write_script({"a": "Again.", "b": "Again."})
+                run("--paid")
+                bought = audio()
+                self.assertNotEqual(bought[0][0], bought[0][1])
+                if older:
+                    tag = bought[1]["a"]["hash"]
+                    for end in ("mp3", "json"):
+                        Path(f"audio/.takes/a.{tag}.{end}").unlink()
+                        Path(f"audio/.takes/b.{tag}.{end}").rename(f"audio/.takes/{tag}.{end}")
+                write_script({"a": "Again.", "b": "Again."}, voice_id="voice-z")
+                run("--paid")
+                write_script({"a": "Again.", "b": "Again."})
+                run()   # without --paid, so nothing is bought
+                self.assertEqual(audio(), bought)
+
+    def test_an_older_cache_loses_no_recording_when_a_line_goes_or_a_run_breaks(self):
+        fake = FakeElevenLabs()
+        for change in ("line goes", "run breaks"):
+            with self.subTest(change), workdir(), env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), mock.patch.object(eleven, "request", fake):
+                write_script({"new": "Old text.", "a": "Again.", "b": "Again."})
+                run("--paid")
+                tag = json.loads(Path("audio/timing.json").read_text())["a"]["hash"]
+                for take in Path("audio/.takes").glob("[ab].*"):
+                    take.unlink()
+                shutil.copyfile("audio/b.mp3", f"audio/.takes/{tag}.mp3")
+                Path(f"audio/.takes/{tag}.json").write_text(json.dumps(json.loads(Path("audio/timing.json").read_text())["b"]))
+                with Path("audio/a.mp3").open("ab") as f:
+                    f.write(b"\0")   # so that the two recordings differ
+                bought = Path("audio/a.mp3").read_bytes()
+                if change == "line goes":
+                    write_script({"new": "New text.", "b": "Again."})
+                    run("--paid")
+                else:
+                    write_script({"new": "New text.", "a": "Again.", "b": "Again."}, voice_id="voice-z")
+                    with mock.patch.object(eleven, "request", side_effect=[fake_tts_response("New text."), KeyboardInterrupt]), self.assertRaises(KeyboardInterrupt):
+                        run("--paid")
+                write_script({"new": "Old text.", "a": "Again.", "b": "Again."})
+                run()
+                self.assertEqual(Path("audio/a.mp3").read_bytes(), bought)
+
+    def test_a_bought_take_survives_a_break_right_after_it(self):
+        fake = FakeElevenLabs()
+        with workdir(), env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), mock.patch.object(eleven, "request", fake):
+            write_script({"a": "Hello there."})
+            with mock.patch.object(narrate.loudness, "duration", side_effect=OSError("no ffprobe")), self.assertRaises(OSError):
+                run("--paid")
+            self.assertIn("restored a", run())
+            self.assertEqual(len(fake.bodies), 1)
+            self.assertAlmostEqual(json.loads(Path("audio/timing.json").read_text())["a"]["duration"], 1.0, delta=0.1)
+
+    def test_a_renamed_segment_finds_its_take_again(self):
+        fake = FakeElevenLabs()
+        with workdir(), env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), mock.patch.object(eleven, "request", fake):
+            write_script({"a": "Hello there."})
+            run("--paid")
+            write_script({"intro1": "Hello there."})
+            self.assertIn("restored intro1", run())
+            self.assertEqual(len(fake.bodies), 1)
 
     def test_retries_without_stitching_when_the_model_rejects_it(self):
         calls = []

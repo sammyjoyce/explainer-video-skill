@@ -87,7 +87,7 @@ python3 "$SKILL/scripts/narrate.py" script.json --out audio --redo intro2,core3 
 ```
 
 - **Scratch first.** Pipeline B rendered the whole film with macOS `say` (Karen, en-AU) before any paid voice, so Sam reviewed picture and pacing for free. `--provider say` speaks at 175 words per minute, trims silence at -50 dB from both ends, and spreads word times by character count. Cues are approximate, so re-check sync after the paid take.
-- **Takes are kept.** `narrate.py` copies each take to `<out>/.takes/<hash>.mp3`, keyed by text, voice, model and settings, and keeps the latest take per hash. Switching provider swaps every clip in `<out>`, and switching back restores the paid takes without a new charge. `--dry-run` shows which segments it would restore and which it would generate. Never delete `.takes/`.
+- **Takes are kept.** `narrate.py` copies each take to `<out>/.takes/<key>.<hash>.mp3`, with a hash of text, voice, model and settings, and keeps the latest take for each segment and hash. A renamed segment finds its take again. Switching provider swaps every clip in `<out>`, and switching back restores the paid takes without a new charge. `--dry-run` shows which segments it would restore and which it would generate. Never delete `.takes/`.
 - **Dry run.** `--dry-run` lists each segment it would generate with its character count, then the billable total (0 for `say`). Compare it with the plan's remaining characters. The webhooks worker froze its script when it saw only 4,754 characters left.
 - **Redo.** `--redo k1,k2` regenerates named segments even when unchanged, for a take you don't like. Each redo is billed and replaces the kept take, so the earlier take is gone.
 - **Stitching.** Each request sends the neighbouring segments as `previous_text` and `next_text` for natural prosody across clips. If a model rejects stitching, `narrate.py` retries without it. A neighbour's hash does not include the segment next to it, so editing one segment leaves its neighbours' audio alone. Redo a neighbour if the join sounds off.
@@ -351,7 +351,7 @@ bash "$SKILL/scripts/verify.sh" dns-explainer.mp4 review/render-hq.log    # Mani
 A third argument sets a target other than -16 LUFS. It fails unless the video is h264, the audio is AAC, audio and video durations are within 1.5 s, integrated loudness is within 1 LU of the target (default -16), true peak is at or below -1 dBTP, and the render log (when given) has zero `^SYNC` lines. Quick meter on any file:
 
 ```sh
-ffmpeg -hide_banner -nostats -i out.mp4 -af ebur128=peak=true -f null - 2>&1 | grep -E "^ +(I|Peak):"
+ffmpeg -hide_banner -nostats -i out.mp4 -vn -af ebur128=peak=true -f null - 2>&1 | grep -E "^ +(I|Peak):"
 ```
 
 The balance check is also by ear. The music must be audibly lower under speech than in pauses, effects must never compete with words, and nothing may clip (`max_volume` below 0 dB).

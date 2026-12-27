@@ -69,6 +69,8 @@ Sam used single-pass `loudnorm` here. The pumping that `master.sh` avoids comes 
 
 ## Checks
 
+Look through the frames for names, mail addresses, messages, notifications and keys that don't belong in public. Cut them or cover them, and ask the user when you aren't sure.
+
 ```sh
 bash "$SKILL/scripts/verify.sh" out.mp4                              # h264, aac, A/V drift, -16 +/- 1 LUFS, true peak <= -1 dBTP
 bash "$SKILL/scripts/contact_sheet.sh" out.mp4 review/sheet-1.png 4 3

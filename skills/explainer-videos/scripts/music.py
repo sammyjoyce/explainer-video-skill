@@ -58,6 +58,7 @@ def main(argv=None):
     body = json.loads(Path(a.request).read_text())
     check(body)
     out = Path(a.out)
+    eleven.check_names([out.stem])
     if out.stem.lower().endswith(".raw"):
         sys.exit(f"{out.name} is the name of the raw take of {out.stem[:-4]}.mp3. Choose another --out.")
     raw, meta = out.with_suffix(".raw.mp3"), out.with_suffix(".gen.json")
@@ -74,7 +75,9 @@ def main(argv=None):
         eleven.need_yes(a.paid, length(body))
     out.parent.mkdir(parents=True, exist_ok=True)
     if a.redo or not fresh:
-        raw.write_bytes(eleven.request(MUSIC_PATH, eleven.api_key(), body, timeout=1200))
+        score = eleven.request(MUSIC_PATH, eleven.api_key(), body, timeout=1200)
+        meta.unlink(missing_ok=True)   # first, so that a break never pairs the new score with the old request
+        raw.write_bytes(score)
         meta.write_text(json.dumps({"hash": tag, "request": body}, indent=1))
         print(f"generated {raw}")
     loudness.normalize(raw, out, a.target, sample_rate=48000)

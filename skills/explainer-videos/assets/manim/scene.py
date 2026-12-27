@@ -1,6 +1,6 @@
 """Starter Manim scene. Copy next to narrated.py and script.json, then run from that folder:
 
-    manim -ql --disable_caching scene.py Explainer 2>&1 | tee review/render.log
+    manim -ql --disable_caching scene.py Explainer > review/render.log 2>&1 || { tail -30 review/render.log; false; }
 """
 from narrated import *
 

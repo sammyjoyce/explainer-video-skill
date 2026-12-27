@@ -112,6 +112,8 @@ class MusicTest(unittest.TestCase):
             Path("music.json").write_text(json.dumps({"prompt": "Calm ambient bed", "music_length_ms": 3000}))
             with self.assertRaisesRegex(SystemExit, "Theme.raw and the score theme.mp3 would overwrite"):
                 quiet(music.main, ["music.json", "--out", "audio/theme.mp3", "--paid"])
+            with self.assertRaisesRegex(SystemExit, "Not usable as a file name"):
+                quiet(music.main, ["music.json", "--out", "audio/caf\u00e9.mp3", "--paid"])
             with self.assertRaisesRegex(SystemExit, "raw take of other.mp3"):
                 quiet(music.main, ["music.json", "--out", "audio/other.RAW.mp3", "--paid"])
 

@@ -75,10 +75,12 @@ One `NarratedScene` per video. `say(key)` starts a clip. `at(word)` waits until 
 Set up the project and write `brief.md`, `storyboard.md` and the real segments in `script.json`:
 
 ```sh
-mkdir -p dns-explainer/review && cd dns-explainer
-cp "$SKILL/assets/script.json" "$SKILL/assets/manim/scene.py" "$SKILL/scripts/narrated.py" .
-python3 "$SKILL/scripts/narrate.py" script.json --out audio --dry-run    # billable characters, no key or voice needed
+mkdir dns-explainer && cd dns-explainer && mkdir review &&
+cp "$SKILL/assets/script.json" "$SKILL/assets/manim/scene.py" "$SKILL/scripts/narrated.py" . &&
+python3 "$SKILL/scripts/narrate.py" script.json --out audio --dry-run
 ```
+
+The block stops when the folder is already there, so nothing in it is replaced. The last line names the billable characters and needs no key or voice.
 
 Draft on the free scratch voice and review the whole film with it. Without macOS `say` there is none, so freeze the script, get the yes to paid voice now, and run the paid step below in place of the first line:
 
@@ -116,14 +118,17 @@ The starter in `assets/remotion/` renders a captioned film from `script.json` wi
 Build the scratch cut (macOS). It costs nothing and gives the user a full film to approve:
 
 ```sh
-mkdir dns-film && cd dns-film
-cp -R "$SKILL/assets/remotion/." . && cp "$SKILL/assets/script.json" .
-export EXPLAINER_SKILL="$SKILL"          # package.json falls back to ~/.claude/skills/explainer-videos
-npm install
-npm run voice:scratch                     # macOS say, word times estimated by character count
-npm run timeline                          # public/audio/timing.json -> src/timeline.json (frames)
-npm run studio                            # build scenes against the scratch cut
-npm run typecheck && npm run render       # out/film.mp4, the scratch cut
+mkdir dns-film && cd dns-film && mkdir review &&
+cp -R "$SKILL/assets/remotion/." . && cp "$SKILL/assets/script.json" . &&
+export EXPLAINER_SKILL="$SKILL" && npm install &&
+npm run voice:scratch && npm run timeline
+```
+
+The block stops when the folder is already there, so nothing in it is replaced. Without `EXPLAINER_SKILL`, `package.json` looks in `~/.claude/skills/explainer-videos`. The scratch voice estimates word times by character count, and `timeline` turns `public/audio/timing.json` into frames in `src/timeline.json`. Then build the scenes and render the scratch cut to `out/film.mp4`:
+
+```sh
+npm run studio
+npm run typecheck && npm run render
 ```
 
 Write `sfx.json` and `music.json` and place the effects and `MUSIC` ([remotion-film.md](references/remotion-film.md)). Then ask what the paid version would buy:
@@ -134,10 +139,15 @@ npm run sfx -- --dry-run
 npm run music -- --dry-run
 ```
 
-Stop and tell the user these numbers. In pipeline B, show the scratch cut with them and wait for approval of both. Without macOS `say` there is no scratch cut, so get approval of the frozen script and the spending instead, and build the scenes on the paid voice. C needs the approved script and a yes to the spending ([stages.md](references/stages.md)). Then make the paid version:
+Stop and tell the user these numbers. The seconds of the score are an estimate until the paid voice is there. In pipeline B, show the scratch cut with them and wait for approval of both. Without macOS `say` there is no scratch cut, so get approval of the frozen script and the spending instead, and build the scenes on the paid voice. C needs the approved script and a yes to the spending ([stages.md](references/stages.md)). Then buy the voice first. Give `timeline` the same `--hold` and `--outro` as for the scratch cut:
 
 ```sh
-npm run voice -- --paid && npm run timeline &&
+npm run voice -- --paid && npm run timeline
+```
+
+The score comes after it, because its length follows the paid voice. Set the lengths in `music.json` from the new `src/timeline.json` and run `npm run music -- --dry-run` again. Ask again when it names more seconds than the user said yes to, and whenever a score was bought before, because any change in `music.json` buys a whole new one. Then:
+
+```sh
 npm run sfx -- --paid && npm run music -- --paid &&
 npm run typecheck && npm run render && npm run master && npm run verify
 ```

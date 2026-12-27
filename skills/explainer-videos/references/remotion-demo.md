@@ -83,7 +83,7 @@ The contents of `clean-ui.mjs` were not recovered. With the starter, the same pr
 
 ## Capture the real app
 
-Run the app locally. Sam's capture scripts ran it against a mock backend. Capture with a 1600x900 viewport, `deviceScaleFactor: 2` and `reducedMotion: "reduce"`. Save each UI state as a PNG and the bounds of the elements a scene will zoom into or point at in `boxes.json`. The 2x captures keep text sharp when a zoom scales a shot up.
+Run the app locally against a mock backend, as Sam's scripts did, or with a seeded test account. Never capture live or copied customer data, because the shots end up in a film that others see. Capture with a 1600x900 viewport, `deviceScaleFactor: 2` and `reducedMotion: "reduce"`. Save each UI state as a PNG and the bounds of the elements a scene will zoom into or point at in `boxes.json`. The 2x captures keep text sharp when a zoom scales a shot up.
 
 ```js
 // capture.mjs. One PNG per UI state plus the bounds of the elements a scene zooms into or points at.

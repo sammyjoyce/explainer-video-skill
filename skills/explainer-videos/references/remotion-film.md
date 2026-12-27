@@ -108,12 +108,14 @@ Sam's sound-effect and music prompts pointed the agent at ElevenLabs' own skills
 
 ```sh
 SKILL=~/.claude/skills/explainer-videos          # the folder holding SKILL.md
-mkdir -p dns-film/review && cd dns-film
-cp -R "$SKILL/assets/remotion/." .
-cp "$SKILL/assets/script.json" .
-export EXPLAINER_SKILL="$SKILL"                   # only when the skill is not at ~/.claude/skills/explainer-videos
+mkdir dns-film && cd dns-film && mkdir review &&
+cp -R "$SKILL/assets/remotion/." . &&
+cp "$SKILL/assets/script.json" . &&
+export EXPLAINER_SKILL="$SKILL" &&
 npm install
 ```
+
+The block stops when the folder is already there, so nothing in it is replaced. `EXPLAINER_SKILL` is only needed when the skill is not at `~/.claude/skills/explainer-videos`.
 
 | File | What it holds | Edit it? |
 |---|---|---|
@@ -233,7 +235,7 @@ npm run typecheck && npm run render
 ```
 
 - Switching provider swaps every clip, so the first paid dry run lists every segment.
-- `narrate.py` keeps every take in `public/audio/.takes/`, keyed by text, voice, model and settings. Running `voice:scratch` after paying swaps the scratch takes back in, and the next `npm run voice` restores the paid takes without a new charge. The dry run says which segments it would restore. Never delete `.takes/`.
+- `narrate.py` keeps every take in `public/audio/.takes/`, for its segment, text, voice, model and settings. Running `voice:scratch` after paying swaps the scratch takes back in, and the next `npm run voice` restores the paid takes without a new charge. The dry run says which segments it would restore. Never delete `.takes/`.
 
 - An edited segment regenerates alone. `npm run voice -- --redo ch3_reveal --paid` re-takes a clip you don't like. A retake is bought again, so the user's yes has to cover it too.
 - Listen to the clips, or at least check durations, before re-timing. `python3 "$SKILL/scripts/loudness.py" public/audio/*.mp3` prints duration, LUFS and true peak per clip. Note the narration's typical LUFS. Sound effects and music are normalised to it.

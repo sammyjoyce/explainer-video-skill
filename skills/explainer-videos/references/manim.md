@@ -43,9 +43,11 @@ There is no `manim.cfg`, `requirements.txt` or Makefile in any of Sam's Manim pr
 ## 2. Set up the project
 
 ```sh
-mkdir -p ~/code/dns-explainer/review && cd ~/code/dns-explainer
+mkdir dns-explainer && cd dns-explainer && mkdir review &&
 cp "$SKILL/assets/script.json" "$SKILL/assets/manim/scene.py" "$SKILL/scripts/narrated.py" .
 ```
+
+The block stops when the folder is already there, so nothing in it is replaced.
 
 Only `narrated.py` is copied, because `scene.py` imports it. Every other script runs in place from `$SKILL/scripts/`.
 

@@ -14,7 +14,7 @@ export const segment = (key: string): Segment => {
   return s;
 };
 
-const norm = (w: string) => w.toLowerCase().replace(/[^\w']/g, "");
+const norm = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{M}\p{N}_']/gu, "");
 
 /**
  * Frame, relative to the segment's start, when the nth `word` (or any spelling in a list) is spoken,

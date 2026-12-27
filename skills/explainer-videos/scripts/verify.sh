@@ -22,7 +22,7 @@ adur=$(ffprobe -v error -select_streams a:0 -show_entries stream=duration -of cs
 drift=$(python3 -c "print(round(abs(float('${vdur:-0}') - float('${adur:-0}')), 2))")
 check "audio and video durations within 1.5 s (diff ${drift} s)" "$(python3 -c "print('ok' if $drift <= 1.5 else '')")"
 
-meter=$(ffmpeg -hide_banner -nostats -i "$video" -af ebur128=peak=true -f null - 2>&1)
+meter=$(ffmpeg -hide_banner -nostats -i "$video" -vn -af ebur128=peak=true -f null - 2>&1)
 I=$(awk '/^ +I:/{v=$2} END{print v}' <<<"$meter")
 P=$(awk '/^ +Peak:/{v=$2} END{print v}' <<<"$meter")
 check "integrated loudness ${I} LUFS within 1 LU of ${target}" "$(python3 -c "print('ok' if abs($I - ($target)) <= 1 else '')")"
