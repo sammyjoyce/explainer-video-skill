@@ -49,8 +49,8 @@ class NarratedScene(Scene):
         self._captions(t["words"])
 
     def remaining(self):
-        """Seconds left in the current clip; use as a run_time budget."""
-        return max(0.0, self._end - self.now)
+        """Seconds left in the current clip; use as a run_time budget. At least one frame, because Manim refuses a run_time of 0."""
+        return max(1 / config.frame_rate, self._end - self.now)
 
     def at(self, word, nth=1, offset=-0.2):
         """Wait until the nth occurrence of `word` (or any of a tuple of spellings) is spoken."""

@@ -23,7 +23,7 @@ class FakeAudioApi:
         self.calls.append((path, body))
         seconds = body.get("duration_seconds") or 3.0
         with tempfile.TemporaryDirectory() as tmp:
-            return tone(Path(tmp) / "x.mp3", seconds, gain_db=-3).read_bytes()
+            return tone(Path(tmp) / "x.mp3", seconds, freq=440 + 10 * len(self.calls), gain_db=-3).read_bytes()   # no two alike
 
 
 def quiet(fn, *args):

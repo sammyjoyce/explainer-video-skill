@@ -22,14 +22,17 @@ timing a cut before paying for a voice.
 
 Every take is also kept in <out>/.takes/<key>.<hash>.mp3, for its segment and a hash of text, voice, model and settings.
 A segment is regenerated only when no take matches its current inputs, or when --redo names it
-(for a take you don't like). Going back to a script, voice or provider you already generated
+(for a take you don't like). The earlier take then stays as <key>.<hash>.1.mp3 with its .json. Going back to a script, voice or provider you already generated
 restores the earlier take for free. --dry-run lists what would be generated and the billable
 characters without calling anything, and runs before a voice is chosen. The API key is read only when a clip must be made.
 A paid clip is made only with --paid, and that needs the user's yes.
 """
 import argparse
 import base64
+import filecmp
+import glob
 import hashlib
+import itertools
 import json
 import os
 import shutil
@@ -39,6 +42,7 @@ import tempfile
 from pathlib import Path
 
 import eleven
+import files
 import loudness
 
 DEFAULT_MODEL = "eleven_multilingual_v2"
@@ -75,34 +79,48 @@ def spread_words(text, dur):
     return words
 
 
-def segment_hash(text, voice, model, settings):
-    return hashlib.sha256(json.dumps([text, voice, model, settings]).encode()).hexdigest()[:16]
+def segment_hashes(text, voice, model, settings):
+    """The hash of these inputs, then those that older versions gave them, which changed with the order of the settings."""
+    def tag(value, **how):
+        return hashlib.sha256(json.dumps([text, voice, model, value], **how).encode()).hexdigest()[:16]
+    orders = map(dict, itertools.permutations(settings.items())) if settings and len(settings) < 7 else [settings]
+    return list(dict.fromkeys([tag(settings, sort_keys=True), *map(tag, orders)]))
 
 
-def find_take(takes, name, tag):
-    """The metadata of the segment's own take. Else one of the same text: from before a rename, or from before takes carried names."""
-    for meta in (takes / f"{name}.{tag}.json", takes / f"{tag}.json", *sorted(takes.glob(f"*.{tag}.json"))):
-        if meta.exists() and meta.with_suffix(".mp3").exists():
-            return meta
+def find_take(takes, name, tags, gone, keys):
+    """The metadata of the segment's own take. Else a take of the same words: first from a segment that has left the script
+    since the last run (a rename), then one that no segment of the script has yet, in the order they were made."""
+    fits = [m for m in takes.glob("*.json") if m.stem.rpartition(".")[2] in tags and m.with_suffix(".mp3").exists()]
+    who = {m: m.stem.rpartition(".")[0] for m in fits}
+    if own := [m for m in fits if who[m] == name]:
+        return min(own, key=lambda m: tags.index(m.stem.rpartition(".")[2]))
+    in_use = [m.with_suffix(".mp3") for m in fits if who[m] in keys]
+
+    def rank(meta):
+        used = any(filecmp.cmp(meta.with_suffix(".mp3"), mp3, shallow=False) for mp3 in in_use)
+        return gone.index(who[meta]) if who[meta] in gone else len(gone), used, meta.stat().st_mtime_ns, who[meta]
+    return min(fits, key=rank, default=None)
 
 
-def store_take(mp3, meta, entry):
-    """The metadata goes first and comes last, so that a break in between never pairs new audio with old times."""
-    meta.unlink(missing_ok=True)
-    shutil.move(mp3, meta.with_suffix(".mp3"))
-    meta.write_text(json.dumps(entry))
+def keep_live_clips(out, takes, old, keys):
+    """Before anything is replaced, each clip in use has a copy among the takes: also one that was edited by hand, that comes
+    from an older version (which kept one take for all segments with the same words) or that isn't from here at all."""
+    for name in dict.fromkeys([*old, *keys]):
+        live, entry = out / f"{name}.mp3", old.get(name, {})
+        if "/" in name or not live.exists():
+            continue
+        copies = [m for m in takes.glob(f"{glob.escape(name)}.*.json") if m.with_suffix(".mp3").exists()
+                  and filecmp.cmp(live, m.with_suffix(".mp3"), shallow=False)]
+        if any(name not in old or json.loads(m.read_text()).get("words") == entry.get("words") for m in copies):
+            continue
+        names = [f"{name}.{entry.get('hash', 'found')}{end}" for end in (".mp3", ".json")]
+        mp3, meta = files.number(takes, *names) if any((takes / n).exists() for n in names) else [takes / n for n in names]
+        files.write(mp3, live.read_bytes())
+        files.write(meta, json.dumps(entry))
 
 
-def keep_live_takes(out, takes, old):
-    """Older versions kept one take for all segments with the same text. So each clip in use gets a take of its own before anything is replaced."""
-    for name, entry in old.items():
-        meta = takes / f"{name}.{entry.get('hash')}.json"
-        if "/" not in name and (out / f"{name}.mp3").exists() and not meta.exists():
-            shutil.copyfile(out / f"{name}.mp3", meta.with_suffix(".mp3"))
-            meta.write_text(json.dumps(entry))
-
-
-def eleven_take(key, voice, model, settings, text, prev, nxt, mp3):
+def eleven_take(key, voice, model, settings, text, prev, nxt):
+    """The audio and its words, or None for the words when the API sends no times."""
     body = {"text": text, "model_id": model, "voice_settings": settings}
     stitched = {**body, **({"previous_text": prev} if prev else {}), **({"next_text": nxt} if nxt else {})}
     path = TTS_PATH.format(voice=voice)
@@ -112,17 +130,17 @@ def eleven_take(key, voice, model, settings, text, prev, nxt, mp3):
         if "previous_text" not in e.detail and "next_text" not in e.detail:
             raise
         res = json.loads(eleven.request(path, key, body))
-    mp3.write_bytes(base64.b64decode(res["audio_base64"]))
-    return words_from_alignment(res.get("alignment") or res["normalized_alignment"])
+    times = res.get("alignment") or res.get("normalized_alignment")
+    return base64.b64decode(res["audio_base64"]), words_from_alignment(times) if times else None
 
 
-def say_take(text, voice, mp3):
+def say_take(text, voice):
     with tempfile.TemporaryDirectory() as tmp:
-        aiff = Path(tmp) / "take.aiff"
+        aiff, mp3 = Path(tmp) / "take.aiff", Path(tmp) / "take.mp3"
         subprocess.run(["say", "-r", "175", "-o", str(aiff), *(["-v", voice] if voice else []), text], check=True)
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(aiff), "-af", TRIM_SILENCE,
                         "-ar", "44100", "-b:a", "128k", str(mp3)], check=True)
-    return spread_words(text, loudness.duration(mp3))
+        return mp3.read_bytes(), spread_words(text, loudness.duration(mp3))
 
 
 def list_voices():
@@ -181,10 +199,13 @@ def main(argv=None):
     out = Path(a.out)
     timing_path = out / "timing.json"
     old = json.loads(timing_path.read_text()) if timing_path.exists() else {}
-    hashes = {k: segment_hash(t, voice, model, settings) for k, t in segs}
+    tags = {k: segment_hashes(t, voice, model, settings) for k, t in segs}
+    gone = [k for k in old if k not in keys]
     takes = out / ".takes"
-    todo = [k for k in keys if k in redo or not (out / f"{k}.mp3").exists() or old.get(k, {}).get("hash") != hashes[k]]
-    fresh = [k for k in todo if k in redo or not find_take(takes, k, hashes[k])]
+    files.recover(takes)
+    keep_live_clips(out, takes, old, keys)
+    todo = [k for k in keys if k in redo or not (out / f"{k}.mp3").exists() or old.get(k, {}).get("hash") not in tags[k]]
+    fresh = [k for k in todo if k in redo or not find_take(takes, k, tags[k], gone, keys)]
 
     texts = dict(segs)
     billable = sum(len(texts[k]) for k in fresh) if a.provider == "elevenlabs" else 0
@@ -198,34 +219,38 @@ def main(argv=None):
 
     if fresh and a.provider == "elevenlabs":
         eleven.need_yes(a.paid, f"{billable} characters of voice")
-    takes.mkdir(parents=True, exist_ok=True)
-    keep_live_takes(out, takes, old)
     key = eleven.api_key() if fresh and a.provider == "elevenlabs" else None
     timing = {k: old[k] for k in keys if k in old and k not in todo}
 
     def save():
-        timing_path.write_text(json.dumps({k: timing[k] for k in keys if k in timing}, indent=1))
+        files.write(timing_path, json.dumps({k: timing[k] for k in keys if k in timing}, indent=1))
 
     for i, (name, text) in enumerate(segs):
         if name not in todo:
             continue
         mp3 = out / f"{name}.mp3"
         if name in fresh:
-            new = takes / ".new.mp3"
             if a.provider == "elevenlabs":
                 prev = segs[i - 1][1] if i > 0 else ""
                 nxt = segs[i + 1][1] if i + 1 < len(segs) else ""
-                words = eleven_take(key, voice, model, settings, text, prev, nxt, new)
+                audio, words = eleven_take(key, voice, model, settings, text, prev, nxt)
             else:
-                words = say_take(text, voice, new)
-            store_take(new, takes / f"{name}.{hashes[name]}.json", {"hash": hashes[name], "text": text, "words": words})
-        take = find_take(takes, name, hashes[name])
+                audio, words = say_take(text, voice)
+            take = takes / f"{name}.{tags[name][0]}.json"
+            files.write_paid(take.with_suffix(".mp3"), take, audio, {"hash": tags[name][0], "text": text, "words": words}, takes)
+        take = find_take(takes, name, tags[name], gone, keys)
         entry = {"duration": round(loudness.duration(take.with_suffix(".mp3")), 3), **json.loads(take.read_text())}
+        if entry["words"] is None:
+            entry["words"] = spread_words(text, entry["duration"])
         save()   # without this segment, until its new clip is in place
-        shutil.copyfile(take.with_suffix(".mp3"), mp3)
+        files.write(mp3, take.with_suffix(".mp3").read_bytes())
         timing[name] = entry
         save()
-        print(f"{'generated' if name in fresh else 'restored'} {name}")
+        source = take.stem.rpartition(".")[0]
+        if source != name:   # its own from now on, so that a second renamed segment gets the next one
+            keep_live_clips(out, takes, timing, [name])
+            gone = [k for k in gone if k != source]
+        print(f"{'generated' if name in fresh else 'restored'} {name}" + (f" with the take of {source}" if source not in ("", name) else ""))
     save()
 
     dropped = [k for k in old if k not in keys]

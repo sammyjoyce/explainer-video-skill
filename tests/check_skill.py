@@ -3,7 +3,7 @@
 
 Checks: frontmatter, SKILL.md length, links and anchors, every reference and script reachable
 from SKILL.md, script flags named in the docs exist in the scripts, placeholder voice IDs, no
-command block that buys by surprise, no key-shaped strings or personal paths, and no private
+command block that buys by surprise, no script that writes past files.py, no key-shaped strings or personal paths, and no private
 terms in the working tree's text files.
 Private terms are read from $EXPLAINER_PRIVATE_TERMS, by default
 ~/.config/explainer-video-skill/private-terms, one per line. The list never lives in the repo.
@@ -101,6 +101,13 @@ def check_blocks(doc):
                 fail(f"{doc.relative_to(ROOT)}, block {n}: `cargo run` of a film crate without PSYCHOPOMP_MEDIA buys clips")
 
 
+def check_writes(script):
+    """Scripts write through files.py, so that a failed run changes nothing and nothing paid is replaced."""
+    for n, line in enumerate(script.read_text().splitlines(), 1):
+        if re.search(r"\.(write_text|write_bytes|unlink|rename)\(|\bshutil\.(copy|move|rmtree)|\bos\.(remove|replace|rename|unlink)", line):
+            fail(f"{script.relative_to(ROOT)}:{n}: writes past files.py; use files.write, files.replacing or files.keep")
+
+
 def check_private_terms():
     terms_file = Path(os.environ.get("EXPLAINER_PRIVATE_TERMS", Path.home() / ".config/explainer-video-skill/private-terms"))
     if not terms_file.exists():
@@ -139,6 +146,9 @@ def main():
             check_links(doc)
             check_flags(doc, scripts)
             check_blocks(doc)
+    for script in (SKILL / "scripts").glob("*.py"):
+        if script.name != "files.py":
+            check_writes(script)
     linked = {(skill_md.parent / t.partition("#")[0]).resolve() for t in LINK.findall(text)}
     for ref in (SKILL / "references").glob("*.md"):
         if ref.resolve() not in linked:

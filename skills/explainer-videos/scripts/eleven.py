@@ -59,7 +59,9 @@ def _dotenv_key():
         for line in path.read_text().splitlines():
             name_part, _, value = line.partition("=")
             if name_part.strip().removeprefix("export ").strip() == "ELEVENLABS_API_KEY":
-                return value.strip().strip('"').strip("'") or None
+                found = re.match(r"""\s*(?:"([^"]*)"|'([^']*)'|([^\s#"']*))""", value)
+                if key := next(filter(None, found.groups()), None):
+                    return key
     return None
 
 

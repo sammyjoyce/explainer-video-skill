@@ -15,6 +15,7 @@ or a composition plan with one chunk per chapter, so the score changes with the 
 
 Writes the generation to <out stem>.raw.mp3 (request and hash in <out stem>.gen.json) and <out>
 normalised to --target LUFS on every run. Cached by a hash of the request body; --redo regenerates anyway.
+The score it replaces stays as .takes/<out stem>.raw.1.mp3 with its .gen.1.json.
 """
 import argparse
 import hashlib
@@ -23,6 +24,7 @@ import sys
 from pathlib import Path
 
 import eleven
+import files
 import loudness
 
 MUSIC_PATH = "/v1/music?output_format=mp3_48000_192"
@@ -65,6 +67,7 @@ def main(argv=None):
     narration = out.parent / "timing.json"
     if narration.exists():
         eleven.check_score(out.stem, json.loads(narration.read_text()))
+    files.recover(out.parent)
     tag = hashlib.sha1(json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]
     fresh = raw.exists() and meta.exists() and json.loads(meta.read_text()).get("hash") == tag
     if a.dry_run:
@@ -73,12 +76,9 @@ def main(argv=None):
 
     if a.redo or not fresh:
         eleven.need_yes(a.paid, length(body))
-    out.parent.mkdir(parents=True, exist_ok=True)
     if a.redo or not fresh:
         score = eleven.request(MUSIC_PATH, eleven.api_key(), body, timeout=1200)
-        meta.unlink(missing_ok=True)   # first, so that a break never pairs the new score with the old request
-        raw.write_bytes(score)
-        meta.write_text(json.dumps({"hash": tag, "request": body}, indent=1))
+        files.write_paid(raw, meta, score, {"hash": tag, "request": body}, out.parent / ".takes")
         print(f"generated {raw}")
     loudness.normalize(raw, out, a.target, sample_rate=48000)
     print(f"{out}: {loudness.duration(out):.1f}s at {a.target} LUFS")

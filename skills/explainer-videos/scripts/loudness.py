@@ -8,6 +8,8 @@ import re
 import subprocess
 import sys
 
+import files
+
 SILENT_LUFS = -70.0
 
 
@@ -31,8 +33,9 @@ def normalize(src, dst, target=-23.0, sample_rate=44100):
     """Static gain to `target` LUFS with a -1 dBFS limiter."""
     lufs, _ = measure(src)
     gain = 0.0 if lufs <= SILENT_LUFS else target - lufs
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-af", f"volume={gain:.2f}dB,alimiter=limit=0.89:level=false",
-                    "-ar", str(sample_rate), "-b:a", "192k", str(dst)], check=True)
+    with files.rebuilding(dst) as new:
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-af", f"volume={gain:.2f}dB,alimiter=limit=0.89:level=false",
+                        "-ar", str(sample_rate), "-b:a", "192k", str(new)], check=True)
     return gain
 
 

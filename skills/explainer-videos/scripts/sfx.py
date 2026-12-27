@@ -13,7 +13,8 @@ sfx.json:
 Writes <out>/raw/<name>.mp3 as generated, <out>/<name>.mp3 normalised to --target LUFS on every
 run, and <out>/manifest.json {name: {seconds, loop}}. With every clip at the narration's loudness, a
 placement level is simply dB relative to the voice. Each clip is cached by a hash of model,
-prompt, seconds, influence and loop; --redo regenerates named clips.
+prompt, seconds, influence and loop; --redo regenerates named clips. The clip it replaces stays as
+<out>/raw/.takes/<name>.1.mp3 with its .json.
 """
 import argparse
 import hashlib
@@ -22,6 +23,7 @@ import sys
 from pathlib import Path
 
 import eleven
+import files
 import loudness
 
 MODEL = "eleven_text_to_sound_v2"
@@ -60,6 +62,12 @@ def main(argv=None):
     if redo - set(sounds):
         sys.exit(f"--redo names unknown sounds: {', '.join(sorted(redo - set(sounds)))}")
     out, raw = Path(a.out), Path(a.out) / "raw"
+    timing, scores = out / "timing.json", [p.name.removesuffix(".gen.json").lower() for p in out.glob("*.gen.json")]
+    taken = {k.lower() for k in (json.loads(timing.read_text()) if timing.exists() else {})} | {n for s in scores for n in (s, f"{s}.raw")}
+    if clash := [n for n in sounds if n.lower() in taken]:
+        sys.exit(f"{out} holds a segment or a score named {', '.join(clash)}. Give the effects a folder of their own.")
+
+    files.recover(raw)
 
     def cached(name):
         meta = raw / f"{name}.json"
@@ -80,14 +88,12 @@ def main(argv=None):
     for name, s in sounds.items():
         src, meta, dst = raw / f"{name}.mp3", raw / f"{name}.json", out / f"{name}.mp3"
         if name in todo:
-            clip = generate(key, s)
-            meta.unlink(missing_ok=True)   # first, so that a break never pairs the new clip with the old request
-            src.write_bytes(clip)
-            meta.write_text(json.dumps({"hash": sound_hash(s), **s}))
+            files.write_paid(src, meta, generate(key, s), {"hash": sound_hash(s), **s}, raw / ".takes")
             print(f"generated {name}")
         loudness.normalize(src, dst, a.target)
         manifest[name] = {"seconds": round(loudness.duration(dst), 3), "loop": s["loop"]}
-    (out / "manifest.json").write_text(json.dumps(manifest, indent=1))
+    with files.rebuilding(out / "manifest.json") as new:
+        files.write(new, json.dumps(manifest, indent=1))
     print(f"{len(manifest)} sounds ready in {out}")
 
 

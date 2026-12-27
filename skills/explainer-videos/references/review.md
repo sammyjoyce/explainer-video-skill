@@ -141,7 +141,7 @@ Sam's feedback has a consistent shape. Pull out each part before touching anythi
 ### Apply it
 
 1. Change only what the feedback names. When the user's own edits break something nearby, make minimal repairs and list them, as Sam allowed in "you can make minor changes to the script to fix them".
-2. For narration changes, edit `script.json` and re-run `narrate.py`. It re-voices only the changed segments. Then re-run `timeline.py` (Remotion) or re-render (Manim), because cue words move.
+2. For narration changes, edit `script.json` and re-run `narrate.py`. It re-voices only the changed segments. On the scratch voice (`--provider say`) that is free. On a paid voice, run it with `--dry-run`, tell the user the characters, and add `--paid` only after a new yes, because the earlier one doesn't cover the change. Then re-run `timeline.py` (Remotion) or re-render (Manim), because cue words move.
 3. Re-render, make a new contact sheet, and extract frames at the timestamps the feedback was about.
 4. Reply with what changed, where, and anything you chose not to change and why.
 5. A request for "a whole new video" is a new project with its own brief, not a revision.

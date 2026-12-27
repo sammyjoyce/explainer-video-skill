@@ -175,7 +175,9 @@ Run each script from the project folder. Every paid script has `--dry-run`, whic
 | `contact_sheet.sh VIDEO OUT.png [COLS] [ROWS]` | Grid of evenly spaced frames, timestamped when ffmpeg has `drawtext` | |
 | `loudness.py FILE...` | Prints duration, integrated LUFS and true peak per file | |
 
-`eleven.py` and `loudness.py` are shared modules. `eleven.py` reads the key from `ELEVENLABS_API_KEY`, then `XI_API_KEY`, then `.env.local` or `.env` in the working folder, and retries HTTP 429, 500, 502 and 503.
+Every script makes its new file beside the target and puts it in place only when the work has succeeded, so a failed run leaves what was there. A paid clip that gets replaced, a file that you changed by hand and one that isn't from the skill keep a numbered copy. To tell them apart, `.built.json` holds what each script made last.
+
+`eleven.py`, `loudness.py` and `files.py` are shared modules. `eleven.py` reads the key from `ELEVENLABS_API_KEY`, then `XI_API_KEY`, then `.env.local` or `.env` in the working folder, and retries HTTP 429, 500, 502 and 503.
 
 ## Data shapes
 

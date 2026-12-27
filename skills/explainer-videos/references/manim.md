@@ -147,7 +147,7 @@ python3 "$SKILL/scripts/narrate.py" script.json --out audio --redo intro2 --paid
 |---|---|
 | `self.say(key, gain=None)` | Starts `audio/<key>.mp3` now and queues its captions. Raises if the previous segment has no `done()`. |
 | `self.at(word, nth=1, offset=-0.2)` | Waits until 0.2 s before the nth occurrence of `word` is spoken. `word` may be a tuple of spellings. Raises `KeyError` if the word is not in the segment. |
-| `self.remaining()` | Seconds left in the clip plus `PAD`. Use it as the `run_time` budget of the last animation. |
+| `self.remaining()` | Seconds left in the clip plus `PAD`, at least one frame. Use it as the `run_time` budget of the last animation. |
 | `self.done()` | Waits out the clip plus `PAD` (0.35 s), then closes the segment. |
 
 The log lines that matter:

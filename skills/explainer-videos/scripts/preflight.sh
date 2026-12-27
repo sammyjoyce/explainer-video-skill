@@ -28,7 +28,7 @@ if command -v ffmpeg >/dev/null; then
   grep -q libx264 <<<"$encoders" && ok "encoder libx264" || bad "ffmpeg lacks libx264"
 fi
 
-if [ -n "${ELEVENLABS_API_KEY:-}${XI_API_KEY:-}" ] || grep -Eqs "^ *(export +)?ELEVENLABS_API_KEY *= *[\"']?[^\"' ]" .env.local .env; then
+if [ -n "${ELEVENLABS_API_KEY:-}${XI_API_KEY:-}" ] || grep -Eqs "^ *(export +)?ELEVENLABS_API_KEY *= *[\"']?[^\"' #]" .env.local .env; then
   ok "ElevenLabs key present"
 elif [ -n "${ELEVEN_API_KEY:-}" ]; then
   warn "ELEVEN_API_KEY is set but the scripts read ELEVENLABS_API_KEY. Paid steps will stop; the scratch voice works"

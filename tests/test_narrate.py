@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import io
 import json
 import shutil
@@ -189,6 +190,125 @@ class NarrateTest(unittest.TestCase):
             self.assertIn("restored a", run())
             self.assertEqual(len(fake.bodies), 1)
             self.assertAlmostEqual(json.loads(Path("audio/timing.json").read_text())["a"]["duration"], 1.0, delta=0.1)
+
+    def test_a_redo_keeps_the_earlier_take_and_there_is_a_way_back(self):
+        lengths = iter((1.0, 2.0, 3.0))
+        def request(path, key, body=None, **_):
+            return fake_tts_response(body["text"], seconds=next(lengths))
+        with workdir(), env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), mock.patch.object(eleven, "request", request):
+            write_script({"a": "Hello there."})
+            run("--paid")
+            clip, takes = Path("audio/a.mp3"), Path("audio/.takes")
+            first = clip.read_bytes()
+            for n in (1, 2):
+                before = clip.read_bytes()
+                run("--redo", "a", "--paid")
+                tag = json.loads(Path("audio/timing.json").read_text())["a"]["hash"]
+                self.assertEqual((takes / f"a.{tag}.{n}.mp3").read_bytes(), before)
+            for end in ("mp3", "json"):   # the way back that audio.md gives
+                (takes / f"a.{tag}.{end}").rename(takes / f"a.{tag}.3.{end}")
+                (takes / f"a.{tag}.1.{end}").rename(takes / f"a.{tag}.{end}")
+            clip.unlink()
+            self.assertIn("restored a", run())
+            self.assertEqual(clip.read_bytes(), first)
+            self.assertAlmostEqual(json.loads(Path("audio/timing.json").read_text())["a"]["words"][-1]["end"], 1.0, delta=0.1)
+
+    def test_the_order_of_the_settings_buys_nothing_again(self):
+        fake = FakeElevenLabs()
+        settings = {"stability": 0.5, "similarity_boost": 0.75, "style": 0.2}
+        with workdir(), env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), mock.patch.object(eleven, "request", fake):
+            write_script({"a": "Hello there."}, voice_settings=settings)
+            run("--paid")
+            older = hashlib.sha256(json.dumps(["Hello there.", "voice-x", narrate.DEFAULT_MODEL, settings]).encode()).hexdigest()[:16]
+            timing = json.loads(Path("audio/timing.json").read_text())
+            tag = timing["a"]["hash"]
+            self.assertNotEqual(tag, older)
+            for path in list(Path("audio/.takes").iterdir()):   # as an older version left it
+                path.rename(path.with_name(path.name.replace(tag, older)))
+            timing["a"]["hash"] = older
+            Path("audio/timing.json").write_text(json.dumps(timing))
+            write_script({"a": "Hello there."}, voice_settings=dict(reversed(settings.items())))
+            self.assertIn("0 of 1 segments to generate", run("--dry-run"))
+            Path("audio/a.mp3").unlink()
+            self.assertIn("restored a", run())
+            self.assertEqual(len(fake.bodies), 1)
+
+    def test_renamed_segments_with_the_same_words_keep_their_own_recording(self):
+        lengths = iter((1.0, 2.0, 3.0))
+        def request(path, key, body=None, **_):
+            return fake_tts_response(body["text"], seconds=next(lengths))
+        for before, after in (("abc", "abz"), ("abc", "ayz"), ("abc", "xyz")):
+            lengths = iter((1.0, 2.0, 3.0))
+            with self.subTest(after), workdir(), env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), mock.patch.object(eleven, "request", request):
+                write_script({k: "Again." for k in before})
+                run("--paid")
+                bought = [Path(f"audio/{k}.mp3").read_bytes() for k in before]
+                write_script({k: "Again." for k in after})
+                run()
+                self.assertEqual([Path(f"audio/{k}.mp3").read_bytes() for k in after], bought)
+
+    def test_a_rename_on_the_scratch_voice_mixes_up_no_paid_recordings(self):
+        def request(path, key, body=None, **_):
+            return fake_tts_response(body["text"], seconds=next(lengths))
+        for one_by_one in (False, True):
+            lengths = iter((1.0, 2.0, 3.0, 3.0))
+            with self.subTest(one_by_one=one_by_one), workdir(), env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), mock.patch.object(eleven, "request", request):
+                write_script({"b": "Again.", "a": "Again."})
+                run("--paid")
+                bought = [Path(f"audio/{k}.mp3").read_bytes() for k in "ba"]
+                write_script({"x": "Again.", "y": "Again."}, voice_id="scratch")
+                run("--paid")
+                if one_by_one:
+                    write_script({"x": "Again."})
+                    run()
+                write_script({"x": "Again.", "y": "Again."})
+                run()
+                self.assertEqual([Path(f"audio/{k}.mp3").read_bytes() for k in "xy"], bought)
+
+    def test_a_renamed_clip_without_a_take_is_not_bought_again(self):
+        fake = FakeElevenLabs()
+        with workdir(), env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), mock.patch.object(eleven, "request", fake):
+            write_script({"a": "Hello there."})
+            run("--paid")
+            shutil.rmtree("audio/.takes")
+            write_script({"x": "Hello there."})
+            self.assertIn("0 of 1 segments to generate", run("--dry-run"))
+            run()
+            self.assertEqual(len(fake.bodies), 1)
+
+    def test_a_clip_changed_by_hand_is_kept_once(self):
+        fake = FakeElevenLabs()
+        with workdir(), env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), mock.patch.object(eleven, "request", fake):
+            Path("audio").mkdir()
+            Path("audio/b.mp3").write_bytes(b"a recording of the user's own")
+            write_script({"a": "Hello there.", "b": "Second line."})
+            run("--paid")
+            timing = json.loads(Path("audio/timing.json").read_text())
+            timing["a"]["words"][0]["start"] = 0.05
+            Path("audio/timing.json").write_text(json.dumps(timing))
+            edited = fake_tts_response("x", seconds=0.8)
+            Path("audio/a.mp3").write_bytes(edited)
+            for text in ("New words.", "Hello there.", "New words."):
+                write_script({"a": text, "b": "Second line."})
+                run("--paid")
+            takes = {p.name: p.read_bytes() for p in Path("audio/.takes").glob("*.mp3")}
+            self.assertEqual(list(takes.values()).count(edited), 1)
+            self.assertIn(b"a recording of the user's own", takes.values())
+            self.assertEqual(json.loads(Path(f"audio/.takes/a.{timing['a']['hash']}.1.json").read_text())["words"][0]["start"], 0.05)
+
+    def test_a_reply_without_times_is_kept_and_gets_estimated_ones(self):
+        reply = {**json.loads(fake_tts_response("Hello there.")), "alignment": None}
+        with workdir(), env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), mock.patch.object(eleven, "request", return_value=json.dumps(reply)):
+            write_script({"a": "Hello there."})
+            run("--paid")
+            self.assertEqual([w["w"] for w in json.loads(Path("audio/timing.json").read_text())["a"]["words"]], ["Hello", "there."])
+
+    def test_an_empty_key_does_not_hide_the_real_one(self):
+        for first, second in (("ELEVENLABS_API_KEY=", "ELEVENLABS_API_KEY=abc123"), ('ELEVENLABS_API_KEY=""', "export ELEVENLABS_API_KEY='abc123'"), ("", "ELEVENLABS_API_KEY=abc123 # mine")):
+            with self.subTest(second), workdir(), env(**NO_KEYS):
+                Path(".env.local").write_text(first)
+                Path(".env").write_text(second)
+                self.assertEqual(eleven.api_key(), "abc123")
 
     def test_a_renamed_segment_finds_its_take_again(self):
         fake = FakeElevenLabs()

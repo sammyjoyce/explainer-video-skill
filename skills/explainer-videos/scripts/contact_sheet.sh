@@ -15,7 +15,10 @@ if grep -q ' drawtext ' <<<"$filters"; then
 else
   echo "contact_sheet: ffmpeg has no drawtext filter, so frames carry no timestamps" >&2
 fi
+tmp=$(mktemp -d "$(dirname "$out")/.sheet.XXXXXX")   # beside the sheet, so that a failed run leaves the old one
+trap 'rm -rf "$tmp"' EXIT
 ffmpeg -v error -y -i "$video" -vf \
   "fps=${n}/${dur}:round=up,scale=640:-1,${stamp}tile=${cols}x${rows}:padding=4" \
-  -frames:v 1 "$out"
+  -frames:v 1 "$tmp/sheet.${out##*.}"
+mv "$tmp/sheet.${out##*.}" "$out"
 echo "$out"

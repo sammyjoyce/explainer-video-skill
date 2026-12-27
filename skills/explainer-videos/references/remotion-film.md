@@ -237,7 +237,7 @@ npm run typecheck && npm run render
 - Switching provider swaps every clip, so the first paid dry run lists every segment.
 - `narrate.py` keeps every take in `public/audio/.takes/`, for its segment, text, voice, model and settings. Running `voice:scratch` after paying swaps the scratch takes back in, and the next `npm run voice` restores the paid takes without a new charge. The dry run says which segments it would restore. Never delete `.takes/`.
 
-- An edited segment regenerates alone. `npm run voice -- --redo ch3_reveal --paid` re-takes a clip you don't like. A retake is bought again, so the user's yes has to cover it too.
+- An edited segment regenerates alone. `npm run voice -- --redo ch3_reveal --paid` re-takes a clip you don't like. A retake is bought again, so the user's yes has to cover it too. The earlier take stays in `.takes/` under a number ([audio.md](audio.md) says how to go back to it).
 - Listen to the clips, or at least check durations, before re-timing. `python3 "$SKILL/scripts/loudness.py" public/audio/*.mp3` prints duration, LUFS and true peak per clip. Note the narration's typical LUFS. Sound effects and music are normalised to it.
 
 ## Sound effects

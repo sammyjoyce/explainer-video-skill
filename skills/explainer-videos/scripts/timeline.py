@@ -26,6 +26,8 @@ import os
 import sys
 from pathlib import Path
 
+import files
+
 CAPTION_CHARS = 42
 CAPTION_TAIL = 0.15
 
@@ -94,8 +96,8 @@ def main(argv=None):
     if missing:
         sys.exit(f"no MP3 in {timing_path.parent} for {', '.join(missing)}; run narrate.py first")
     tl = build(script, json.loads(timing_path.read_text()), audio_dir, a.fps, a.lead, a.tail, a.outro, holds)
-    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(a.out).write_text(json.dumps(tl, ensure_ascii=False))
+    with files.rebuilding(a.out) as new:
+        files.write(new, json.dumps(tl, ensure_ascii=False))
     print(f"timeline: {tl['total']} frames ({tl['total'] / a.fps:.1f} s), {len(tl['segments'])} segments, {len(tl['captions'])} captions -> {a.out}")
 
 

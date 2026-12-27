@@ -6,18 +6,31 @@ from unittest import mock
 import support  # noqa: F401  puts the scripts on the path
 
 
-def captions(words):
-    """The captions narrated.py gives Manim for these words, as (start, end, text). Manim itself is not needed."""
+def narrated_scene():
+    """A NarratedScene without Manim."""
     manim = types.ModuleType("manim")
-    manim.Scene = object
+    manim.Scene, manim.config = object, types.SimpleNamespace(frame_rate=15)
     with mock.patch.dict(sys.modules, {"manim": manim}):
         sys.modules.pop("narrated", None)
         import narrated
+    return narrated.NarratedScene()
+
+
+def captions(words):
+    """The captions narrated.py gives Manim for these words, as (start, end, text)."""
     seen = []
-    scene = narrated.NarratedScene()
+    scene = narrated_scene()
     scene.add_subcaption = lambda text, duration, offset: seen.append((offset, offset + duration, text))
     scene._captions([{"w": w, "start": a, "end": b} for w, a, b in words])
     return seen
+
+
+class Remaining(unittest.TestCase):
+    def test_is_never_a_run_time_that_manim_refuses(self):
+        scene = narrated_scene()
+        for now, left in ((1.0, 2.0), (3.0, 1 / 15), (4.0, 1 / 15)):
+            scene.renderer, scene._end = types.SimpleNamespace(time=now), 3.0
+            self.assertAlmostEqual(scene.remaining(), left)
 
 
 class Captions(unittest.TestCase):

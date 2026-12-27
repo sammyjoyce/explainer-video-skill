@@ -445,9 +445,11 @@ python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --paid  # Rem
 ```sh
 manim -qh --disable_caching scene.py Explainer > review/render-hq.log 2>&1 || { tail -30 review/render-hq.log; false; } &&
 ! grep '^SYNC' review/render-hq.log &&
-python3 "$SKILL/scripts/finish.py" media/videos/scene/1080p60/Explainer.mp4 dns-explainer.mp4 --music audio/music.mp3 &&
+python3 "$SKILL/scripts/finish.py" media/videos/scene/1080p60/Explainer.mp4 dns-explainer.mp4 &&
 bash "$SKILL/scripts/master.sh" dns-explainer.mp4
 ```
+
+With a music bed, add `--music audio/music.mp3` to the `finish.py` line.
 
 **B and C.** `npm run render && npm run master`.
 

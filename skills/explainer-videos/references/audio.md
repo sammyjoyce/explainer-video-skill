@@ -15,7 +15,7 @@ Contents:
 ## 1. Shared plumbing and the level model
 
 - `eleven.py` makes every ElevenLabs call. It reads the key from `ELEVENLABS_API_KEY`, then `XI_API_KEY`, then `.env.local` or `.env` in the working directory. It never reads `ELEVEN_API_KEY`. It retries 429, 500, 502 and 503 with backoff.
-- Each generator skips work it already paid for, but the three keep different things. `narrate.py` keeps the latest take for each hash of text, voice, model and settings. Neighbouring text is not in the hash, and `--redo` replaces the take stored under the same hash. `sfx.py` keeps one raw clip per sound name, and `music.py` one raw take per output file. Both regenerate when the request changes, so going back to an older request pays again. Every generator has `--dry-run`.
+- Each generator skips work it already paid for, but the three keep different things. `narrate.py` finds the latest take for each hash of text, voice, model and settings. Neighbouring text is not in the hash. `sfx.py` uses one raw clip per sound name, and `music.py` one raw take per output file. Both regenerate when the request changes, so going back to an older request pays again, unless you swap the old files back in. What a paid clip replaces is never deleted: it moves to `.takes/` under a number. Every generator has `--dry-run`.
 - `python3 "$SKILL/scripts/loudness.py" FILE...` prints duration, integrated LUFS and true peak per file.
 
 Sam's pipeline B set the level model. Normalise every sound effect and the music to the narration's loudness, so any placement level is "dB relative to the voice". `sfx.py` and `music.py` default to `--target -23`, Sam's figure for "≈ narration loudness". Measure your narration clips with `loudness.py audio/*.mp3` and pass their typical LUFS as `--target` if it differs.
@@ -64,7 +64,7 @@ The skill has no tempo option. Pipeline B sped its takes with ffmpeg `atempo=1.1
 ### Write for the ear
 
 - Spell out symbols ("five minute timeout", "proto"). Avoid parentheses and slashes.
-- Write names phonetically if the voice mispronounces them. `narrate.py` speaks and captions the same text, so a respelling also shows in the captions. Pipeline B kept a `SPOKEN` table that rewrote numbers and dates for the voice only. The skill has no such table, so choose respellings that still read well, or fix the `.srt` afterwards.
+- Write names phonetically if the voice mispronounces them. `narrate.py` speaks and captions the same text, so a respelling also shows in the captions. Pipeline B kept a `SPOKEN` table that rewrote numbers and dates for the voice only. The skill has no such table, so choose respellings that still read well, or fix the `.srt` afterwards. When `finish.py` runs again, it keeps your corrected file as `<film>.1.srt` and says so.
 - Read the script aloud before generating.
 - Keep segments to one to four sentences. Plan on about 150 spoken words per minute.
 - Each cue word appears exactly once in its segment, so `at()` and `cue()` find the right one.
@@ -87,9 +87,9 @@ python3 "$SKILL/scripts/narrate.py" script.json --out audio --redo intro2,core3 
 ```
 
 - **Scratch first.** Pipeline B rendered the whole film with macOS `say` (Karen, en-AU) before any paid voice, so Sam reviewed picture and pacing for free. `--provider say` speaks at 175 words per minute, trims silence at -50 dB from both ends, and spreads word times by character count. Cues are approximate, so re-check sync after the paid take.
-- **Takes are kept.** `narrate.py` copies each take to `<out>/.takes/<key>.<hash>.mp3`, with a hash of text, voice, model and settings, and keeps the latest take for each segment and hash. A renamed segment finds its take again. Switching provider swaps every clip in `<out>`, and switching back restores the paid takes without a new charge. `--dry-run` shows which segments it would restore and which it would generate. Never delete `.takes/`.
+- **Takes are kept.** `narrate.py` copies each take to `<out>/.takes/<key>.<hash>.mp3`, with a hash of text, voice, model and settings, and uses the latest take for each segment and hash. A renamed segment finds its take again. A clip that you changed by hand is copied there too before anything replaces it. Switching provider swaps every clip in `<out>`, and switching back restores the paid takes without a new charge. `--dry-run` shows which segments it would restore and which it would generate. Never delete `.takes/`.
 - **Dry run.** `--dry-run` lists each segment it would generate with its character count, then the billable total (0 for `say`). Compare it with the plan's remaining characters. The webhooks worker froze its script when it saw only 4,754 characters left.
-- **Redo.** `--redo k1,k2` regenerates named segments even when unchanged, for a take you don't like. Each redo is billed and replaces the kept take, so the earlier take is gone.
+- **Redo.** `--redo k1,k2` regenerates named segments even when unchanged, for a take you don't like. Each redo is billed. The earlier take stays as `.takes/<key>.<hash>.1.mp3` with its `.json`. To go back to it, swap the names of the two pairs, remove `<out>/<key>.mp3` and run `narrate.py` again, which restores it for free.
 - **Stitching.** Each request sends the neighbouring segments as `previous_text` and `next_text` for natural prosody across clips. If a model rejects stitching, `narrate.py` retries without it. A neighbour's hash does not include the segment next to it, so editing one segment leaves its neighbours' audio alone. Redo a neighbour if the join sounds off.
 - **Cache.** A segment is regenerated only when no kept take matches its text, provider, voice, model and settings, or when `--redo` names it.
 
@@ -131,7 +131,7 @@ A retake is bought again, so the user's yes has to cover it too:
 python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx --redo soft_tick --paid
 ```
 
-It writes `raw/<name>.mp3` as generated (with its hash in `raw/<name>.json`), `<name>.mp3` normalised to `--target` LUFS with a -1 dBFS limiter, and `manifest.json` (`{name: {seconds, loop}}`). Raw ElevenLabs effects vary from -7 to -29 LUFS, which is why every clip is normalised. `sfx.py` keeps one raw clip per sound name and regenerates it when the model, prompt, seconds, influence or loop change. Going back to an earlier prompt generates and pays again. Every run re-normalises each clip from its raw file, which is local and free, so a new `--target` regenerates nothing. `--redo` takes sound names.
+It writes `raw/<name>.mp3` as generated (with its hash in `raw/<name>.json`), `<name>.mp3` normalised to `--target` LUFS with a -1 dBFS limiter, and `manifest.json` (`{name: {seconds, loop}}`). Raw ElevenLabs effects vary from -7 to -29 LUFS, which is why every clip is normalised. `sfx.py` uses one raw clip per sound name and regenerates it when the model, prompt, seconds, influence or loop change. The clip before it stays in `raw/.takes/` as `<name>.1.mp3` with its `.json`. Going back to an earlier prompt pays again, unless you swap the names of the two pairs. Every run re-normalises each clip from its raw file, which is local and free, so a new `--target` regenerates nothing. `--redo` takes sound names.
 
 Prompts:
 
@@ -261,7 +261,7 @@ A retake is bought again, so the user's yes has to cover it too:
 python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --redo --paid   # new take of the same request
 ```
 
-It writes `music.raw.mp3`, `music.gen.json` (request and hash) and `music.mp3` normalised to `--target` LUFS at 48 kHz. It keeps one raw take per output file and generates again when the request body changes, so going back to an earlier request pays again. `--redo` takes no names. Every run rebuilds `music.mp3` from the raw take, so a new `--target` costs nothing. Use `--out public/audio/music.mp3` for Remotion.
+It writes `music.raw.mp3`, `music.gen.json` (request and hash) and `music.mp3` normalised to `--target` LUFS at 48 kHz. It uses one raw take per output file and generates again when the request body changes. The score before it stays in `.takes/` beside it, as `music.raw.1.mp3` and `music.gen.1.json`. Going back to an earlier request pays again, unless you swap the two pairs. `--redo` takes no names. Every run rebuilds `music.mp3` from the raw take, so a new `--target` costs nothing. Use `--out public/audio/music.mp3` for Remotion.
 
 Sam's `music.py` also ran ElevenLabs speech-to-text (`scribe_v2`) over the score to check for vocals, and detected its key. The skill does neither. Listen through the score for vocals before mixing, and check it with speech-to-text if anything sounds like words.
 
@@ -285,7 +285,7 @@ The filter graph it builds:
 
 ```text
 [1:a]volume=-11dB,atrim=0:DUR,afade=t=in:d=3,afade=t=out:st=DUR-5:d=5[m];
-[0:a]asplit[v][sc];[m][sc]sidechaincompress=threshold=0.02:ratio=6:attack=20:release=400[md];
+[0:a]apad=whole_dur=DUR,asplit[v][sc];[m][sc]sidechaincompress=threshold=0.02:ratio=6:attack=20:release=400[md];
 [v][md]amix=inputs=2:duration=first:normalize=0[a]
 ```
 
