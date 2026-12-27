@@ -71,6 +71,13 @@ class SfxTest(unittest.TestCase):
             self.assertAlmostEqual(loudness.measure(tmp / "audio/sfx/bed.mp3")[0], -30.0, delta=1.0)
             self.assertAlmostEqual(loudness.measure(tmp / "audio/music.mp3")[0], -30.0, delta=1.0)
 
+    def test_a_name_that_leads_out_of_the_folder_is_refused(self):
+        with workdir() as tmp, env(ELEVENLABS_API_KEY="test-key"):
+            Path("sfx.json").write_text(json.dumps({"sounds": {"../x": {"prompt": "hum", "seconds": 1}}}))
+            with self.assertRaisesRegex(SystemExit, "Not usable as a file name"):
+                quiet(sfx.main, ["sfx.json", "--out", "audio/sfx"])
+            self.assertFalse((tmp / "audio").exists())
+
     def test_dry_run_needs_no_key(self):
         with workdir(), env(ELEVENLABS_API_KEY=None, XI_API_KEY=None):
             Path("sfx.json").write_text(json.dumps(SOUNDS))

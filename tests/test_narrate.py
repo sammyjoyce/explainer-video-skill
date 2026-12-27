@@ -48,6 +48,15 @@ class NarrateTest(unittest.TestCase):
             out = run("--dry-run")
         self.assertIn("2 of 2 segments to generate, 24 billable characters", out)
 
+    def test_a_name_that_leads_out_of_the_folder_is_refused_before_anything_is_written(self):
+        for name in ("../x", "a/b", "a\\b", ".hidden", ""):
+            with self.subTest(name), workdir(), env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), \
+                    mock.patch.object(eleven, "request", side_effect=AssertionError("asked the API")):
+                write_script({"intro1": "Fine.", name: "Hello there."})
+                with self.assertRaisesRegex(SystemExit, "Not usable as a file name"):
+                    run()
+                self.assertFalse(Path("audio").exists())
+
     def test_dry_run_works_before_a_voice_is_chosen(self):
         with workdir(), env(**NO_KEYS):
             Path("script.json").write_text(json.dumps({"voice_id": "<pick one>", "segments": {"a": "Hello there."}}))

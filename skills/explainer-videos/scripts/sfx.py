@@ -53,6 +53,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
 
     sounds = {name: spec(s) for name, s in json.loads(Path(a.manifest).read_text())["sounds"].items()}
+    eleven.check_names(sounds)
     redo = {k for k in a.redo.split(",") if k}
     if redo - set(sounds):
         sys.exit(f"--redo names unknown sounds: {', '.join(sorted(redo - set(sounds)))}")

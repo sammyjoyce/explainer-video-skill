@@ -17,6 +17,13 @@ class ElevenLabsError(RuntimeError):
         self.detail = detail
 
 
+def check_names(names):
+    """Segment and sound names become file names, so none may lead out of the folder."""
+    bad = [n for n in names if not n or n.startswith(".") or "/" in n or "\\" in n]
+    if bad:
+        raise SystemExit(f"Not usable as a file name: {', '.join(map(repr, bad))}. Use names like intro1.")
+
+
 def api_key():
     """ELEVENLABS_API_KEY from the environment, XI_API_KEY, or a .env.local/.env file in the working directory."""
     key = os.environ.get("ELEVENLABS_API_KEY") or os.environ.get("XI_API_KEY") or _dotenv_key()

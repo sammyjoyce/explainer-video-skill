@@ -132,6 +132,7 @@ def main(argv=None):
     script = json.loads(Path(a.script).read_text())
     segs = list(script["segments"].items())
     keys = [k for k, _ in segs]
+    eleven.check_names(keys)
     if a.provider == "elevenlabs":
         voice = script.get("voice_id", "")
         if not voice or voice.startswith("<"):
