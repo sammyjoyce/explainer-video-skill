@@ -79,7 +79,7 @@ bash tests/smoke_manim.sh
 bash tests/smoke_remotion.sh
 ```
 
-The 22 unit tests take about 6 seconds and need no network. `check_skill.py` checks the skill's structure and docs. `smoke_manim.sh` renders a full Manim film with the scratch voice. Set `MANIM=/path/to/manim` if `manim` is not on `PATH`. `smoke_remotion.sh` runs `npm install` and renders a full Remotion film.
+The 25 unit tests take about 6 seconds and need no network. `check_skill.py` checks the skill's structure and docs. `smoke_manim.sh` renders a full Manim film with the scratch voice. Set `MANIM=/path/to/manim` if `manim` is not on `PATH`. `smoke_remotion.sh` runs `npm install` and renders a full Remotion film.
 
 The unit tests replace the ElevenLabs API with a fake that returns real MP3 audio. They check caching, take restores, dry runs, stitching retries, normalisation, mastering and verification without a key. The smoke tests need macOS for `say`.
 

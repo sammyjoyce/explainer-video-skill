@@ -82,6 +82,9 @@ class NarratedScene(Scene):
             last = i == len(words) - 1
             nxt = len(text) + 1 + len(words[i + 1]["w"]) if not last else 0
             if last or nxt > CAPTION_CHARS or text[-1] in ".?!;:":
-                self.add_subcaption(text, duration=line[-1]["end"] - line[0]["start"] + 0.15,
-                                    offset=line[0]["start"])
+                # Stay 0.15 s longer, but not into the next caption, as long as that one starts later than this one.
+                end = line[-1]["end"] + 0.15
+                if not last and words[i + 1]["start"] > line[0]["start"]:
+                    end = min(end, words[i + 1]["start"])
+                self.add_subcaption(text, duration=end - line[0]["start"], offset=line[0]["start"])
                 line = []
