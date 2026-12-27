@@ -66,7 +66,7 @@ bash "$SKILL/scripts/master.sh" explainer.mp4
 bash "$SKILL/scripts/verify.sh" explainer.mp4 review/render.log
 ```
 
-You should see six PASS lines and a 12-second `explainer.mp4` with captions. To use a real voice, run `narrate.py --list-voices`, put a voice ID in `script.json`, and drop `--provider say`.
+You should see six PASS lines and a 12-second `explainer.mp4` with captions. To use a real voice, run `narrate.py --list-voices`, put a voice ID in `script.json`, and replace `--provider say` with `--paid`. Without `--paid` the scripts buy nothing and say what it would cost.
 
 ## Run the tests
 
@@ -79,7 +79,7 @@ bash tests/smoke_manim.sh
 bash tests/smoke_remotion.sh
 ```
 
-The 27 unit tests take about 6 seconds and need no network. `check_skill.py` checks the skill's structure and docs. `smoke_manim.sh` renders a full Manim film with the scratch voice. Set `MANIM=/path/to/manim` if `manim` is not on `PATH`. `smoke_remotion.sh` runs `npm install` and renders a full Remotion film.
+The 29 unit tests take about 6 seconds and need no network. `check_skill.py` checks the skill's structure and docs. `smoke_manim.sh` renders a full Manim film with the scratch voice. Set `MANIM=/path/to/manim` if `manim` is not on `PATH`. `smoke_remotion.sh` runs `npm install` and renders a full Remotion film.
 
 The unit tests replace the ElevenLabs API with a fake that returns real MP3 audio. They check caching, take restores, dry runs, stitching retries, normalisation, mastering and verification without a key. The smoke tests need macOS for `say`.
 

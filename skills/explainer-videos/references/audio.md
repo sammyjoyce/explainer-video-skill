@@ -77,8 +77,8 @@ The skill has no tempo option. Pipeline B sped its takes with ffmpeg `atempo=1.1
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --provider say                   # free scratch take
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --provider say --say-voice Karen # en-AU, as pipeline B
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --dry-run                        # what would be billed
-python3 "$SKILL/scripts/narrate.py" script.json --out audio                                  # paid take
-python3 "$SKILL/scripts/narrate.py" script.json --out audio --redo intro2,core3              # re-take named segments
+python3 "$SKILL/scripts/narrate.py" script.json --out audio --paid                           # paid take, only after the user's yes
+python3 "$SKILL/scripts/narrate.py" script.json --out audio --redo intro2,core3 --paid       # re-take named segments
 ```
 
 - **Scratch first.** Pipeline B rendered the whole film with macOS `say` (Karen, en-AU) before any paid voice, so Sam reviewed picture and pacing for free. `--provider say` speaks at 175 words per minute, trims silence at -50 dB from both ends, and spreads word times by character count. Cues are approximate, so re-check sync after the paid take.
@@ -114,9 +114,9 @@ Listen to the clips, or at least check the durations `narrate.py` prints, before
 
 ```sh
 python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx --dry-run          # Manim; use --out public/sfx for Remotion
-python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx
+python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx --paid
 python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx --target -21    # when the narration measures -21 LUFS
-python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx --redo soft_tick
+python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx --redo soft_tick --paid
 ```
 
 It writes `raw/<name>.mp3` as generated (with its hash in `raw/<name>.json`), `<name>.mp3` normalised to `--target` LUFS with a -1 dBFS limiter, and `manifest.json` (`{name: {seconds, loop}}`). Raw ElevenLabs effects vary from -7 to -29 LUFS, which is why every clip is normalised. `sfx.py` keeps one raw clip per sound name and regenerates it when the model, prompt, seconds, influence or loop change. Going back to an earlier prompt generates and pays again. Every run re-normalises each clip from its raw file, which is local and free, so a new `--target` regenerates nothing. `--redo` takes sound names.
@@ -237,9 +237,9 @@ Set each `duration_ms` from the chapter's frames in `timeline.json` (Remotion) o
 
 ```sh
 python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --dry-run     # cached, or seconds it would generate
-python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3
+python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --paid
 python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --target -21    # when the narration measures -21 LUFS
-python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --redo          # new take of the same request
+python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --redo --paid   # new take of the same request
 ```
 
 It writes `music.raw.mp3`, `music.gen.json` (request and hash) and `music.mp3` normalised to `--target` LUFS at 48 kHz. It keeps one raw take per output file and generates again when the request body changes, so going back to an earlier request pays again. `--redo` takes no names. Every run rebuilds `music.mp3` from the raw take, so a new `--target` costs nothing. Use `--out public/audio/music.mp3` for Remotion.

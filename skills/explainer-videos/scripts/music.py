@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate a music bed with ElevenLabs Music and loudness-match it to the narration.
 
-Usage: music.py music.json [--out audio/music.mp3] [--target -23] [--redo] [--dry-run]
+Usage: music.py music.json [--out audio/music.mp3] [--target -23] [--redo] [--dry-run] [--paid]
 
 music.json is the request body for POST /v1/music. Either a single prompt:
   {"model_id": "music_v2_5", "force_instrumental": true, "music_length_ms": 380000,
@@ -38,18 +38,21 @@ def check(body):
         sys.exit("music.json needs either a prompt or a composition_plan")
 
 
-def length_ms(body):
+def length(body):
     chunks = body.get("composition_plan", {}).get("chunks", [])
-    return sum(c["duration_ms"] for c in chunks) if chunks else body.get("music_length_ms", 0)
+    ms = sum(c["duration_ms"] for c in chunks) if chunks else body.get("music_length_ms")
+    return f"{ms / 1000:.1f} seconds of music" if ms else "music of unknown length (set music_length_ms to know the cost)"
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 allow_abbrev=False)   # so that --paid is always written out
     ap.add_argument("request")
     ap.add_argument("--out", default="audio/music.mp3")
     ap.add_argument("--target", type=float, default=-23.0, help="LUFS; set it to your narration's loudness")
     ap.add_argument("--redo", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--paid", action="store_true", help="the user said yes to paid clips; without it nothing is bought")
     a = ap.parse_args(argv)
 
     body = json.loads(Path(a.request).read_text())
@@ -59,9 +62,11 @@ def main(argv=None):
     tag = hashlib.sha1(json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]
     fresh = raw.exists() and meta.exists() and json.loads(meta.read_text()).get("hash") == tag
     if a.dry_run:
-        print(f"{'cached' if fresh and not a.redo else 'would generate'}: {length_ms(body) / 1000:.1f}s of music")
+        print(f"{'cached' if fresh and not a.redo else 'would generate'}: {length(body)}")
         return
 
+    if a.redo or not fresh:
+        eleven.need_yes(a.paid, length(body))
     out.parent.mkdir(parents=True, exist_ok=True)
     if a.redo or not fresh:
         raw.write_bytes(eleven.request(MUSIC_PATH, eleven.api_key(), body, timeout=1200))

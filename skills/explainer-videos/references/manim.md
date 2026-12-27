@@ -36,7 +36,7 @@ It checks ffmpeg and ffprobe (with `libx264` and the `loudnorm`, `ebur128`, `sid
 - **ffmpeg.** `brew install ffmpeg-full` has `drawtext`, so contact sheets carry timestamps. Plain `ffmpeg` renders fine, and `contact_sheet.sh` then skips the timestamps with a warning.
 - **Text.** Prefer `Text`, `MarkupText` and `Code` (Pango) over `Tex` and `MathTex`. `Tex` and `MathTex` need a TeX distribution (TeX Live, or MacTeX on macOS) with `latex` and `dvisvgm` on PATH. If the topic needs real equations, check `command -v latex dvisvgm` prints both paths before writing any.
 - **Fonts.** Run `fc-list : family` and pick fonts that exist. The starter uses `Avenir Next` and `Menlo` (macOS). Elsewhere use Inter or Noto Sans and `Noto Sans Mono`.
-- **Key.** The scripts read `ELEVENLABS_API_KEY`, then `XI_API_KEY`, then `.env.local` or `.env` in the working directory. They never read `ELEVEN_API_KEY`. If no key exists, say so and stop before writing narration-dependent code, or produce a captions-only cut if the user accepts that. Do not mix voiced and silent segments. The free scratch voice (`--provider say`) needs no key.
+- **Key.** The scripts read `ELEVENLABS_API_KEY`, then `XI_API_KEY`, then `.env.local` or `.env` in the working directory. They never read `ELEVEN_API_KEY`. The free scratch voice (`--provider say`) needs no key, so without one, say so and go on with the scratch voice. Without a key and without macOS `say`, stop before writing narration-dependent code, or produce a captions-only cut if the user accepts that. Do not mix voiced and silent segments.
 
 There is no `manim.cfg`, `requirements.txt` or Makefile in any of Sam's Manim projects. Manim's defaults apply (Cairo renderer, 854x480 at 15 fps for `-ql`, 1920x1080 at 60 fps for `-qh`).
 
@@ -116,14 +116,14 @@ There is no default voice. `voice_id` falls back to `ELEVENLABS_VOICE_ID`. List 
 ```sh
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --provider say   # free macOS scratch take
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --dry-run        # segments to make, billable characters
-python3 "$SKILL/scripts/narrate.py" script.json --out audio                  # paid take, cached per segment
-python3 "$SKILL/scripts/narrate.py" script.json --out audio --redo intro2    # re-take one segment
+python3 "$SKILL/scripts/narrate.py" script.json --out audio --paid           # paid take, only after the user's yes, cached per segment
+python3 "$SKILL/scripts/narrate.py" script.json --out audio --redo intro2 --paid    # re-take one segment
 ```
 
 - Write for the ear. Spell out symbols ("five minute timeout", "proto"), avoid parentheses and slashes, and write names phonetically if the voice mispronounces them. [audio.md](audio.md) has the full rules.
 - Listen to the clips, or at least check the durations `narrate.py` prints, before animating. Durations come from `ffprobe`, never word-count estimates.
 - Changing one segment's text regenerates only that segment. Neighbours keep their audio.
-- A scratch take has word times spread by character count, so its cues are approximate. Build the scene against it if you like, but the SYNC check in section 6 must pass again on the paid take. Switching provider swaps every clip. Paid takes stay in `audio/.takes/`, so switching back restores them without a new charge.
+- A scratch take has word times spread by character count, so its cues are approximate. Build and review the draft against it, but the SYNC check in section 6 must pass again on the paid take. Switching provider swaps every clip. Paid takes stay in `audio/.takes/`, so switching back restores them without a new charge.
 
 `audio/timing.json` is what the scene reads:
 

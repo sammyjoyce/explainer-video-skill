@@ -220,11 +220,11 @@ npm run timeline -- --hold ch1_close=1.0 --hold ch2_close=1.0 --outro 15
 
 ## Paid voice
 
-Run this after the user approves the scratch cut:
+Run this after the user approves the scratch cut and says yes to what the dry run lists. Approval of the cut alone is no permission to spend:
 
 ```sh
 npm run voice -- --dry-run      # segments to generate and billable characters, no API call
-npm run voice                   # ElevenLabs take with real word timings
+npm run voice -- --paid         # ElevenLabs take with real word timings
 npm run timeline -- --hold ch1_close=1.0 --hold ch2_close=1.0 --outro 15    # the same flags as the scratch cut
 npm run typecheck && npm run render
 ```
@@ -232,7 +232,7 @@ npm run typecheck && npm run render
 - Switching provider swaps every clip, so the first paid dry run lists every segment.
 - `narrate.py` keeps every take in `public/audio/.takes/`, keyed by text, voice, model and settings. Running `voice:scratch` after paying swaps the scratch takes back in, and the next `npm run voice` restores the paid takes without a new charge. The dry run says which segments it would restore. Never delete `.takes/`.
 
-- An edited segment regenerates alone. `npm run voice -- --redo ch3_reveal` re-takes a clip you don't like.
+- An edited segment regenerates alone. `npm run voice -- --redo ch3_reveal --paid` re-takes a clip you don't like.
 - Listen to the clips, or at least check durations, before re-timing. `python3 "$SKILL/scripts/loudness.py" public/audio/*.mp3` prints duration, LUFS and true peak per clip. Note the narration's typical LUFS. Sound effects and music are normalised to it.
 
 ## Sound effects
@@ -245,7 +245,7 @@ Plan the mix before generating. Sam's first pass was too loud. Prompts, the soft
 
 ```sh
 npm run sfx -- --dry-run
-npm run sfx -- --target -23    # --target: the narration's LUFS
+npm run sfx -- --target -23 --paid    # --target: the narration's LUFS
 ```
 
 Every clip lands at the narration's loudness, so a placement level is dB relative to the voice. Sam's placement rules, verbatim from his `sfx.ts` header:
@@ -322,7 +322,7 @@ EOF
 
 ```sh
 npm run music -- --dry-run
-npm run music -- --target -23
+npm run music -- --target -23 --paid
 ```
 
 Then set `const MUSIC: string | null = "audio/music.mp3";` in `Film.tsx`. `duck.ts` holds the score at -17 dB under speech, lifts it to -11 dB in pauses of 45 frames or more, and to -8 dB after the last line. It needs no edits. The constants and the alternatives are in [audio.md](audio.md). The score alone cost 3,792 ElevenLabs credits on Sam's film, planned at about $1.40.

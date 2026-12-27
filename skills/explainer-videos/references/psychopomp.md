@@ -73,7 +73,7 @@ The agent did the rest itself:
 | Voice | Generated before animation. Beats find their spoken phrases in it |
 | Sound effects | Three soft effects. No music |
 
-Sam let the agent run every stage itself. With this skill, show the brief and wait for approval before building, and get the script approved before the first paid clip. Until then, `PSYCHOPOMP_MEDIA=draft` runs the film crate on free stand-ins. Animate on the real clips, because the stand-ins have different timing. Stage prompts and gates are in [stages.md](stages.md).
+Sam let the agent run every stage itself. With this skill, show the brief and wait for approval before building, and get the script and the spending approved before the first paid clip. Until then, `PSYCHOPOMP_MEDIA=draft` runs the film crate on free stand-ins. Animate on the real clips, because the stand-ins have different timing. Stage prompts and gates are in [stages.md](stages.md).
 
 ## Film layout
 
@@ -203,6 +203,7 @@ With the crate from [Create the film crate](#create-the-film-crate):
 ```sh
 FILM=dns-film
 PSYCHOPOMP_MEDIA=plan cargo run -p "psychopomp-$FILM"     # billable characters and seconds, calls nothing
+# Tell the user what the plan would buy, and go on only after their yes. A key in the environment is none.
 cargo run -p "psychopomp-$FILM"                            # generates and locks media, then writes the plan
 ```
 

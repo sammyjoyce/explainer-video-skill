@@ -24,6 +24,13 @@ def check_names(names):
         raise SystemExit(f"Not usable as a file name: {', '.join(map(repr, bad))}. Use names like intro1.")
 
 
+def need_yes(paid, what):
+    """No paid clip without the user's yes. A key that lies around is not one."""
+    if not paid:
+        raise SystemExit(f"Nothing bought. This would spend the user's ElevenLabs credits on {what}. "
+                         "Ask them first, unless their request already allows it. After the yes, run it again with --paid.")
+
+
 def api_key():
     """ELEVENLABS_API_KEY from the environment, XI_API_KEY, or a .env.local/.env file in the working directory."""
     key = os.environ.get("ELEVENLABS_API_KEY") or os.environ.get("XI_API_KEY") or _dotenv_key()

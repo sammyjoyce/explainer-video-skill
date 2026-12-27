@@ -38,7 +38,7 @@ Then route by the request. Read the pipeline's reference before writing any code
 | A crafted motion-graphics piece with 60 fps motion blur | **D. Psychopomp** (Rust) | [psychopomp.md](references/psychopomp.md) |
 | Cut, tighten or package an existing recording | **E. video-edit-cli** | [recordings.md](references/recordings.md) |
 
-Pipeline A is the default for explainers. Once the kind is settled, it runs end to end from a one-line prompt and is the cheapest. Pipelines B, C and D stop at approval gates. [stages.md](references/stages.md) lists the gates and Sam's prompts for each stage.
+Pipeline A is the default for explainers. Once the kind is settled, it runs from a one-line prompt to a finished film and is the cheapest. It stops only once, before the first paid clip, and not even there when the request already allows paid voice. Pipelines B, C and D stop at approval gates. [stages.md](references/stages.md) lists the gates and Sam's prompts for each stage.
 
 ## Rules for every pipeline
 
@@ -46,7 +46,7 @@ Pipeline A is the default for explainers. Once the kind is settled, it runs end 
 2. **Every claim traces to a source you read.** For code topics, read the source, not only the README. Sparse-clone repos into `src/`. Fact-check the script before any paid voice.
 3. **Invent nothing.** No made-up product names, URLs, people, numbers or UI. No "demo data" or "prototype" labels on screen. If something does not exist yet, say so in the brief and ask.
 4. **The key lives in the environment.** Run `preflight.sh` before any paid step. Never print, guess or echo the key, and never paste it into a prompt or file. The scripts read `ELEVENLABS_API_KEY`, not `ELEVEN_API_KEY`. If the key is missing, tell the user before any paid step. The free scratch voice still works. Never mix voiced and silent segments in a delivered film.
-5. **Spend once.** Freeze the script wording before paid voice. Run every paid script with `--dry-run` first and report the characters or seconds. Draft with the free scratch voice (`--provider say`) where the pipeline allows. Every script caches by a hash of its inputs. Regenerate a take with `--redo` (`narrate.py` and `sfx.py` take keys, `music.py` takes none), never by deleting caches or lock files.
+5. **Ask before you spend, then spend once.** This holds in every pipeline, A included. Before the first paid clip, tell the user what it buys (the billable characters from `--dry-run`, the seconds of effects and music) and wait for a yes. A request that already allows it, such as "use my ElevenLabs key", is that yes. A key in the environment or in `.env` is not, and approval of a script or a cut isn't either. `narrate.py`, `sfx.py` and `music.py` buy nothing without `--paid`. Add it only after the yes. Get as far as you can for free first: with macOS `say`, a whole draft film on the scratch voice, otherwise the frozen script. Freeze the script wording before paid voice. Run every paid script with `--dry-run` first and report the characters or seconds. Every script caches by a hash of its inputs. Regenerate a take with `--redo` (`narrate.py` and `sfx.py` take keys, `music.py` takes none), never by deleting caches or lock files.
 6. **Plan the mix before generating audio.** Decide which sounds, where, and at what level relative to the voice before calling `sfx.py` or `music.py`. A reference video for the sound design helps. First-pass effects were "far too loud" when this was skipped.
 7. **Look at what you render.** A render that finishes proves the code runs, not that it looks right. Review every draft with `contact_sheet.sh` and full-size frames, using a new filename each round. [review.md](references/review.md) has the per-frame checklist.
 8. **Small requests stay small.** When the user asks for one change, change only that. Sam's phrase for this is "not the content, just that".
@@ -80,16 +80,23 @@ cp "$SKILL/assets/script.json" "$SKILL/assets/manim/scene.py" "$SKILL/scripts/na
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --dry-run    # billable characters, no key or voice needed
 ```
 
-Pick a voice with `narrate.py --list-voices` and put its ID in `script.json`. Then narrate, draft and review:
+Draft on the free scratch voice and review the whole film with it. Without macOS `say` there is none, so freeze the script, get the yes to paid voice now, and run the paid step below in place of the first line:
 
 ```sh
-python3 "$SKILL/scripts/narrate.py" script.json --out audio
+python3 "$SKILL/scripts/narrate.py" script.json --out audio --provider say
 manim -ql --disable_caching scene.py Explainer > review/render.log 2>&1 || tail -30 review/render.log
 grep '^SYNC' review/render.log                    # must print nothing
 bash "$SKILL/scripts/contact_sheet.sh" media/videos/scene/480p15/Explainer.mp4 review/sheet-1.png 5 4
 ```
 
-When the draft passes review, render and finish:
+The paid step, once the draft passes review and paid voice is allowed (rule 5). `script.json` starts with a placeholder for the voice, so choose one first. The cue words move with the new voice, so the `-ql` render and the SYNC check above come once more. If the user wants no paid voice, leave this step out and finish on the scratch take:
+
+```sh
+python3 "$SKILL/scripts/narrate.py" --list-voices                          # put the ID in script.json as voice_id
+python3 "$SKILL/scripts/narrate.py" script.json --out audio --paid
+```
+
+Then render and finish:
 
 ```sh
 manim -qh --disable_caching scene.py Explainer > review/render-hq.log 2>&1 || tail -30 review/render-hq.log
@@ -104,7 +111,7 @@ With a music bed from `music.py`, add `--music audio/music.mp3` to the `finish.p
 
 The starter in `assets/remotion/` renders a captioned film from `script.json` with no scene code. Each segment key shows a placeholder until a component is registered for it in `src/scenes.tsx`.
 
-Build the scratch cut. It costs nothing and gives the user a full film to approve:
+Build the scratch cut (macOS). It costs nothing and gives the user a full film to approve:
 
 ```sh
 mkdir dns-film && cd dns-film
@@ -117,13 +124,21 @@ npm run studio                            # build scenes against the scratch cut
 npm run typecheck && npm run render       # out/film.mp4, the scratch cut
 ```
 
-Stop and show the scratch cut. Only after the user approves it, make the paid version. Write `sfx.json` and `music.json` and place the effects and `MUSIC` first ([remotion-film.md](references/remotion-film.md)):
+Write `sfx.json` and `music.json` and place the effects and `MUSIC` ([remotion-film.md](references/remotion-film.md)). Then ask what the paid version would buy:
 
 ```sh
-npm run voice -- --dry-run && npm run voice
+npm run voice -- --dry-run
+npm run sfx -- --dry-run
+npm run music -- --dry-run
+```
+
+Stop and tell the user these numbers. In pipeline B, show the scratch cut with them and wait for approval of both. Without macOS `say` there is no scratch cut, so get approval of the frozen script and the spending instead, and build the scenes on the paid voice. C needs the approved script and a yes to the spending ([stages.md](references/stages.md)). Then make the paid version:
+
+```sh
+npm run voice -- --paid
 npm run timeline
-npm run sfx -- --dry-run && npm run sfx
-npm run music -- --dry-run && npm run music
+npm run sfx -- --paid
+npm run music -- --paid
 npm run typecheck && npm run render
 npm run master && npm run verify
 ```
@@ -140,11 +155,11 @@ Run each script from the project folder. Every paid script has `--dry-run`, whic
 | Script | Does | Main flags |
 |---|---|---|
 | `preflight.sh [manim\|remotion\|psychopomp\|all]` | Checks tools, filters, fonts and the key | |
-| `narrate.py script.json` | One MP3 per segment plus `timing.json` with word times, via ElevenLabs `/with-timestamps`. Neighbouring text goes along as `previous_text` and `next_text`. Every take is kept in `<out>/.takes/`, so returning to earlier inputs costs nothing | `--out DIR`, `--provider elevenlabs\|say`, `--say-voice NAME`, `--redo k1,k2`, `--dry-run`, `--list-voices` |
+| `narrate.py script.json` | One MP3 per segment plus `timing.json` with word times, via ElevenLabs `/with-timestamps`. Neighbouring text goes along as `previous_text` and `next_text`. Every take is kept in `<out>/.takes/`, so returning to earlier inputs costs nothing | `--out DIR`, `--provider elevenlabs\|say`, `--say-voice NAME`, `--redo k1,k2`, `--dry-run`, `--paid`, `--list-voices` |
 | `narrated.py` | `NarratedScene` for Manim. Copy next to `scene.py` | |
 | `timeline.py script.json` | Lays segments on a frame timeline for Remotion, with captions. Fails if a segment is missing from `timing.json`, its text changed, or its MP3 is missing. Re-run `narrate.py` after changing voice or settings | `--timing`, `--public`, `--out`, `--fps 30`, `--lead 0.25`, `--tail 0.45`, `--outro 3.0`, `--hold key=sec` |
-| `sfx.py sfx.json` | Generates sound effects and normalises each to `--target` on every run | `--out audio/sfx` (`npm run sfx` uses `public/sfx`), `--target -23`, `--redo a,b`, `--dry-run` |
-| `music.py music.json` | Generates a music bed from a prompt or a per-chapter composition plan, normalised to `--target` on every run | `--out audio/music.mp3` (`npm run music` uses `public/audio/music.mp3`), `--target -23`, `--redo`, `--dry-run` |
+| `sfx.py sfx.json` | Generates sound effects and normalises each to `--target` on every run | `--out audio/sfx` (`npm run sfx` uses `public/sfx`), `--target -23`, `--redo a,b`, `--dry-run`, `--paid` |
+| `music.py music.json` | Generates a music bed from a prompt or a per-chapter composition plan, normalised to `--target` on every run | `--out audio/music.mp3` (`npm run music` uses `public/audio/music.mp3`), `--target -23`, `--redo`, `--dry-run`, `--paid` |
 | `finish.py RENDER.mp4 OUT.mp4` | Manim finish. Ducked music bed, soft captions from `RENDER.srt` when it exists, AAC, faststart | `--music FILE`, `--music-db -11` |
 | `master.sh VIDEO.mp4 [LUFS]` | Static gain to -16 LUFS plus a -2 dBFS limiter, in place. Keeps caption streams | |
 | `verify.sh VIDEO.mp4 [RENDER.log] [LUFS]` | PASS or FAIL for h264, aac, A/V drift, loudness, true peak and `SYNC` lines | |
@@ -200,6 +215,7 @@ A segment's scene starts at `start`, its voice at `voice` (`start` plus lead), a
 - the output path, duration and resolution,
 - loudness and true peak from `verify.sh`,
 - ElevenLabs characters, SFX seconds and music length generated, from the dry runs,
+- the voice. When the film speaks with a free voice because nobody was asked, say so, name the billable characters the ElevenLabs voice would cost, and ask whether you should make it,
 - anything not verified, such as a fact you could not source or a frame you did not check.
 
 ## References

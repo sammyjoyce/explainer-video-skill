@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate sound effects with ElevenLabs and loudness-match them to the narration.
 
-Usage: sfx.py sfx.json [--out audio/sfx] [--target -23] [--redo a,b] [--dry-run]
+Usage: sfx.py sfx.json [--out audio/sfx] [--target -23] [--redo a,b] [--dry-run] [--paid]
 
 sfx.json:
   {"sounds": {
@@ -44,12 +44,14 @@ def generate(key, s, dst):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 allow_abbrev=False)   # so that --paid is always written out
     ap.add_argument("manifest")
     ap.add_argument("--out", default="audio/sfx")
     ap.add_argument("--target", type=float, default=-23.0, help="LUFS; set it to your narration's loudness")
     ap.add_argument("--redo", default="")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--paid", action="store_true", help="the user said yes to paid clips; without it nothing is bought")
     a = ap.parse_args(argv)
 
     sounds = {name: spec(s) for name, s in json.loads(Path(a.manifest).read_text())["sounds"].items()}
@@ -70,6 +72,8 @@ def main(argv=None):
         print(f"{len(todo)} of {len(sounds)} sounds, {sum(sounds[n]['seconds'] for n in todo):.1f} seconds to generate")
         return
 
+    if todo:
+        eleven.need_yes(a.paid, f"{len(todo)} sound effects, {sum(sounds[n]['seconds'] for n in todo):.1f} seconds")
     raw.mkdir(parents=True, exist_ok=True)
     key = eleven.api_key() if todo else None
     manifest = {}

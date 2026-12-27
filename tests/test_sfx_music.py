@@ -40,7 +40,7 @@ class SfxTest(unittest.TestCase):
         fake = FakeAudioApi()
         with workdir() as tmp, env(ELEVENLABS_API_KEY="test-key"), mock.patch.object(eleven, "request", fake):
             Path("sfx.json").write_text(json.dumps(SOUNDS))
-            quiet(sfx.main, ["sfx.json", "--out", "audio/sfx"])
+            quiet(sfx.main, ["sfx.json", "--out", "audio/sfx", "--paid"])
             self.assertEqual(len(fake.calls), 2)
             self.assertEqual(fake.calls[1][1]["loop"], True)
             lufs, _ = loudness.measure(tmp / "audio/sfx/bed.mp3")
@@ -55,21 +55,38 @@ class SfxTest(unittest.TestCase):
             edited = json.loads(json.dumps(SOUNDS))
             edited["sounds"]["whoosh"]["prompt"] += ", gentler"
             Path("sfx.json").write_text(json.dumps(edited))
-            quiet(sfx.main, ["sfx.json", "--out", "audio/sfx"])
+            quiet(sfx.main, ["sfx.json", "--out", "audio/sfx", "--paid"])
             self.assertEqual([c[1]["text"] for c in fake.calls[2:]], ["Very soft airy whoosh, no impact, gentler"])
 
     def test_a_new_target_renormalises_without_regenerating(self):
         fake = FakeAudioApi()
         with workdir() as tmp, env(ELEVENLABS_API_KEY="test-key"), mock.patch.object(eleven, "request", fake):
             Path("sfx.json").write_text(json.dumps(SOUNDS))
-            quiet(sfx.main, ["sfx.json", "--out", "audio/sfx"])
+            quiet(sfx.main, ["sfx.json", "--out", "audio/sfx", "--paid"])
             Path("music.json").write_text(json.dumps({"prompt": "Calm ambient bed", "music_length_ms": 3000}))
-            quiet(music.main, ["music.json", "--out", "audio/music.mp3"])
+            quiet(music.main, ["music.json", "--out", "audio/music.mp3", "--paid"])
             quiet(sfx.main, ["sfx.json", "--out", "audio/sfx", "--target", "-30"])
             quiet(music.main, ["music.json", "--out", "audio/music.mp3", "--target", "-30"])
             self.assertEqual(len(fake.calls), 3)
             self.assertAlmostEqual(loudness.measure(tmp / "audio/sfx/bed.mp3")[0], -30.0, delta=1.0)
             self.assertAlmostEqual(loudness.measure(tmp / "audio/music.mp3")[0], -30.0, delta=1.0)
+
+    def test_nothing_is_bought_without_the_users_yes(self):
+        with workdir() as tmp, env(ELEVENLABS_API_KEY="test-key"), \
+                mock.patch.object(eleven, "request", side_effect=AssertionError("asked the API")):
+            Path("sfx.json").write_text(json.dumps(SOUNDS))
+            Path("music.json").write_text(json.dumps({"prompt": "Calm ambient bed", "music_length_ms": 3000}))
+            with self.assertRaisesRegex(SystemExit, "Nothing bought.* 2 sound effects, 4.2 seconds.*--paid"):
+                quiet(sfx.main, ["sfx.json", "--out", "audio/sfx"])
+            with self.assertRaisesRegex(SystemExit, "Nothing bought.* 3.0 seconds of music.*--paid"):
+                quiet(music.main, ["music.json", "--out", "audio/music.mp3"])
+            Path("music.json").write_text(json.dumps({"prompt": "Calm ambient bed"}))
+            with self.assertRaisesRegex(SystemExit, "Nothing bought.* music of unknown length"):
+                quiet(music.main, ["music.json", "--out", "audio/music.mp3"])
+            for main, request in ((sfx.main, "sfx.json"), (music.main, "music.json")):
+                with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                    main([request, "--pa"])
+            self.assertFalse((tmp / "audio").exists())
 
     def test_a_name_that_leads_out_of_the_folder_is_refused(self):
         with workdir() as tmp, env(ELEVENLABS_API_KEY="test-key"):
@@ -93,7 +110,7 @@ class MusicTest(unittest.TestCase):
         body = {"model_id": "music_v2_5", "prompt": "Calm ambient bed", "music_length_ms": 3000, "force_instrumental": True}
         with workdir() as tmp, env(ELEVENLABS_API_KEY="test-key"), mock.patch.object(eleven, "request", fake):
             Path("music.json").write_text(json.dumps(body))
-            quiet(music.main, ["music.json", "--out", "audio/music.mp3"])
+            quiet(music.main, ["music.json", "--out", "audio/music.mp3", "--paid"])
             quiet(music.main, ["music.json", "--out", "audio/music.mp3"])
             self.assertEqual(len(fake.calls), 1)
             self.assertEqual(fake.calls[0][1], body)

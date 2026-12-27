@@ -65,17 +65,18 @@ Do not start a stage until the gate before it passes. Every paid generation (voi
 
 | Before | Gate | Pipelines |
 |---|---|---|
-| Any project work | `preflight.sh` exits 0. A missing key is only a WARN here. A free tracer render finished on the machine that will render | All |
+| Any project work | `preflight.sh` exits 0. A missing key is only a WARN here. A free tracer render finished on the machine that will render, except where it has no macOS `say` | All |
 | Building anything | Pipeline and format (explainer or product demo) stated. `brief.md` written | All |
 | Building anything | The user approved the brief | B, C, D |
 | Building anything | None beyond the brief. Keep going unless the user asked to see it | A |
 | Scene code | Storyboard check passes. One art style picked from rendered frames | A (storyboard only), B, D |
 | First paid clip | `preflight.sh` shows the key with no WARN. Every claim traces to a saved source. Wording frozen. `narrate.py --dry-run` reported the billable characters (D uses `PSYCHOPOMP_MEDIA=plan`) | A, B, C, D |
+| First paid clip | The user said yes to paid voice, in the request or after seeing the billable characters. A key in the environment is no yes | A, B, C, D |
 | First paid clip | The user approved the script | B, C, D |
-| First paid clip | The user approved picture and pacing on the scratch cut | B |
-| Animation | Every segment has a real clip with a checked duration | A, D |
+| First paid clip | The user approved picture and pacing on the scratch cut, where macOS `say` can make one | B |
+| Animation | Every segment has a clip with a checked duration. In A the scratch voice is enough for the draft | A, D |
 | Each new round | Zero `^SYNC` lines, contact sheet read, dense frames read at full size | All |
-| SFX or music generation | A written plan, approved when the user is in the loop | Any that use them |
+| SFX or music generation | A written plan, and the user's yes to what `--dry-run` says it buys | Any that use them |
 | Delivery | `verify.sh` exits 0. Final contact sheet read | All |
 
 ## Preflight and tracer render
@@ -113,10 +114,10 @@ When each pipeline makes its first paid clip:
 
 | Pipeline | First paid clip |
 |---|---|
-| A | The real narration, after the fact check and before any animation |
-| B | Only after the user approves the scratch cut. Everything before it runs on the scratch voice |
-| C | After the user approves the script (step 2 of the brief). There is no scratch cut |
-| D | After the user approves the script. Before that, `PSYCHOPOMP_MEDIA=draft` runs the film crate on free stand-ins |
+| A | The real narration, after the fact check and the user's yes to paid voice. Until then the scratch voice carries the draft |
+| B | Only after the user approves the scratch cut and the spending. Everything before it runs on the scratch voice |
+| C | After the user approves the script (step 2 of the brief) and the spending |
+| D | After the user approves the script and the spending. Before that, `PSYCHOPOMP_MEDIA=draft` runs the film crate on free stand-ins |
 | E | None. Nothing is narrated |
 
 **Gate.** Preflight exits 0. The tracer MP4 exists and plays, with zero `SYNC` lines for Manim. Fix the environment now, not mid-film. Without macOS `say`, A, B and C have no free voice, so their tracer waits for the first paid clip.
@@ -216,8 +217,8 @@ The second prompt is pipeline B with `video-skill` loaded.
 
 ```sh
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --dry-run    # lists only the changed segments
-python3 "$SKILL/scripts/narrate.py" script.json --out audio
-npm run timeline                                                      # Remotion only
+python3 "$SKILL/scripts/narrate.py" script.json --out audio --provider say    # free while the wording still changes
+npm run voice:scratch && npm run timeline                             # Remotion, instead of the line above
 ```
 
 **Gate.** Changes stay inside what the user asked for. Timings redone. A wording fix changes wording only.
@@ -352,13 +353,13 @@ Sam's feedback prompts, verbatim, how to read them, and how to apply them are in
 
 **What happens.** Generate the real narration per segment, with word timings from `/with-timestamps`.
 
-**Per pipeline.** A before animation. B after the picture is approved on the scratch voice. C after the script is approved, before render. D after the script is approved, before animation.
+**Per pipeline.** A before the final animation, after the user's yes to paid voice. B after the picture is approved on the scratch voice. C after the script is approved, before render. D after the script is approved, before animation.
 
 ```sh
 python3 "$SKILL/scripts/narrate.py" --list-voices
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --dry-run       # billable characters, no API calls
-python3 "$SKILL/scripts/narrate.py" script.json --out audio                 # Remotion: --out public/audio, then npm run timeline
-python3 "$SKILL/scripts/narrate.py" script.json --out audio --redo intro2   # re-take one segment
+python3 "$SKILL/scripts/narrate.py" script.json --out audio --paid          # after the yes. Remotion: --out public/audio, then npm run timeline
+python3 "$SKILL/scripts/narrate.py" script.json --out audio --redo intro2 --paid    # re-take one segment
 ```
 
 D runs `PSYCHOPOMP_MEDIA=plan` first. See [psychopomp.md](psychopomp.md). Models, voices and settings per pipeline are in [audio.md](audio.md). Sam asks for v4 whenever he names a model. `narrate.py` defaults to `eleven_multilingual_v2` when `script.json` names none.
@@ -382,7 +383,7 @@ D runs `PSYCHOPOMP_MEDIA=plan` first. See [psychopomp.md](psychopomp.md). Models
 
 ```sh
 python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx --dry-run
-python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx                   # Remotion: --out public/sfx
+python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx --paid            # Remotion: --out public/sfx
 ```
 
 Clips come out at `--target` LUFS (default -23), so a placement level is dB relative to the voice. Prompts, levels and placement are in [audio.md](audio.md).
@@ -411,7 +412,7 @@ The reference was Kurzgesagt. The agent moved effects from a median of 9.5 dB un
 
 ```sh
 python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --dry-run
-python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3         # Remotion: write under public/ and set MUSIC in src/Film.tsx
+python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --paid  # Remotion: write under public/ and set MUSIC in src/Film.tsx
 ```
 
 **Files out.** `<stem>.raw.mp3`, `<stem>.gen.json` (request and hash) and the normalised file. Sam's B project kept `public/music/raw/score.mp3`, `score.mp3` at -23 LUFS, and `score.json` (plan, detected key, vocal check).

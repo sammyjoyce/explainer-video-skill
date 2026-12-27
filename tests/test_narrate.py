@@ -57,6 +57,16 @@ class NarrateTest(unittest.TestCase):
                     run()
                 self.assertFalse(Path("audio").exists())
 
+    def test_nothing_is_bought_without_the_users_yes(self):
+        with workdir(), env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), \
+                mock.patch.object(eleven, "request", side_effect=AssertionError("asked the API")):
+            write_script({"a": "Hello there.", "b": "Second line."})
+            with self.assertRaisesRegex(SystemExit, "Nothing bought.* 24 characters of voice.*--paid"):
+                run()
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                run("--pa")
+            self.assertFalse(Path("audio").exists())
+
     def test_dry_run_works_before_a_voice_is_chosen(self):
         with workdir(), env(**NO_KEYS):
             Path("script.json").write_text(json.dumps({"voice_id": "<pick one>", "segments": {"a": "Hello there."}}))
@@ -68,7 +78,7 @@ class NarrateTest(unittest.TestCase):
         fake = FakeElevenLabs()
         with workdir() as tmp, env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), mock.patch.object(eleven, "request", fake):
             write_script({"a": "Hello there.", "b": "Watch the circle.", "c": "Done."})
-            run()
+            run("--paid")
             self.assertEqual(len(fake.bodies), 3)
             self.assertNotIn("previous_text", fake.bodies[0])
             self.assertEqual(fake.bodies[1]["previous_text"], "Hello there.")
@@ -86,21 +96,21 @@ class NarrateTest(unittest.TestCase):
         fake = FakeElevenLabs()
         with workdir(), env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), mock.patch.object(eleven, "request", fake):
             write_script({"a": "Hello there.", "b": "Watch the circle."})
-            run()
+            run("--paid")
             write_script({"a": "Hello there.", "b": "Watch the square."})
-            run()
+            run("--paid")
             self.assertEqual([b["text"] for b in fake.bodies[2:]], ["Watch the square."])
-            run("--redo", "a")
+            run("--redo", "a", "--paid")
             self.assertEqual([b["text"] for b in fake.bodies[3:]], ["Hello there."])
 
     def test_returning_to_earlier_inputs_restores_the_paid_take(self):
         fake = FakeElevenLabs()
         with workdir() as tmp, env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), mock.patch.object(eleven, "request", fake):
             write_script({"a": "Hello there."})
-            run()
+            run("--paid")
             paid = (tmp / "audio" / "a.mp3").read_bytes()
             write_script({"a": "Hello there."}, voice_id="voice-y")
-            run()
+            run("--paid")
             write_script({"a": "Hello there."})
             self.assertIn("0 of 1 segments to generate, 0 billable characters", run("--dry-run"))
             self.assertIn("restored a", run())
@@ -118,14 +128,14 @@ class NarrateTest(unittest.TestCase):
 
         with workdir(), env(**{**NO_KEYS, "ELEVENLABS_API_KEY": "test-key"}), mock.patch.object(eleven, "request", picky):
             write_script({"a": "One.", "b": "Two."})
-            run()
+            run("--paid")
         self.assertEqual([("next_text" in c or "previous_text" in c) for c in calls], [True, False, True, False])
 
     def test_missing_key_names_the_variable_the_scripts_read(self):
         with workdir(), env(**{**NO_KEYS, "ELEVEN_API_KEY": "wrong-name"}):
             write_script({"a": "Hello."})
             with self.assertRaises(SystemExit) as ctx:
-                run()
+                run("--paid")
         self.assertIn("ELEVEN_API_KEY is set, but these scripts read ELEVENLABS_API_KEY", str(ctx.exception))
 
     def test_key_is_read_from_a_dotenv_file(self):

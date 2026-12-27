@@ -2,7 +2,7 @@
 """Generate per-segment narration with word timings.
 
 Usage:
-  narrate.py script.json [--out audio] [--provider elevenlabs|say] [--say-voice NAME] [--redo k1,k2] [--dry-run]
+  narrate.py script.json [--out audio] [--provider elevenlabs|say] [--say-voice NAME] [--redo k1,k2] [--dry-run] [--paid]
   narrate.py --list-voices
 
 script.json (segment order = video order):
@@ -25,6 +25,7 @@ A segment is regenerated only when no take matches its current inputs, or when -
 (for a take you don't like). Going back to a script, voice or provider you already generated
 restores the earlier take for free. --dry-run lists what would be generated and the billable
 characters without calling anything, and runs before a voice is chosen. The API key is read only when a clip must be made.
+A paid clip is made only with --paid, and that needs the user's yes.
 """
 import argparse
 import base64
@@ -110,13 +111,15 @@ def list_voices():
 
 
 def parse_args(argv):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 allow_abbrev=False)   # so that --paid is always written out
     ap.add_argument("script", nargs="?")
     ap.add_argument("--out", default="audio")
     ap.add_argument("--provider", choices=["elevenlabs", "say"], default="elevenlabs")
     ap.add_argument("--say-voice", default=None, help="macOS voice for --provider say, e.g. Samantha or Karen")
     ap.add_argument("--redo", default="", help="comma-separated segment keys to regenerate")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--paid", action="store_true", help="the user said yes to paid clips; without it nothing is bought")
     ap.add_argument("--list-voices", action="store_true")
     a = ap.parse_args(argv)
     if not a.list_voices and not a.script:
@@ -158,16 +161,18 @@ def main(argv=None):
     todo = [k for k in keys if k in redo or not (out / f"{k}.mp3").exists() or old.get(k, {}).get("hash") != hashes[k]]
     fresh = [k for k in todo if k in redo or not (takes / f"{hashes[k]}.json").exists()]
 
+    texts = dict(segs)
+    billable = sum(len(texts[k]) for k in fresh) if a.provider == "elevenlabs" else 0
     if a.dry_run:
-        texts = dict(segs)
         for k in todo:
             print(f"{'would generate' if k in fresh else 'would restore':>14} {k:>12}: {len(texts[k]):5d} chars")
-        billable = sum(len(texts[k]) for k in fresh) if a.provider == "elevenlabs" else 0
         print(f"{len(fresh)} of {len(keys)} segments to generate, {billable} billable characters")
         if not voice:
             print("no voice set yet, so every segment counts as new")
         return
 
+    if fresh and a.provider == "elevenlabs":
+        eleven.need_yes(a.paid, f"{billable} characters of voice")
     takes.mkdir(parents=True, exist_ok=True)
     key = eleven.api_key() if fresh and a.provider == "elevenlabs" else None
     timing = {k: old[k] for k in keys if k in old and k not in todo}
