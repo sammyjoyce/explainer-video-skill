@@ -28,7 +28,7 @@ A narrated, illustrated film with sound design and a chapter-aware score, built 
 | TypeScript | 5.9.3 | |
 | Python | 3.9+ | The skill's scripts use the standard library only |
 | ffmpeg, ffprobe | 9.x with `libx264`, `loudnorm`, `ebur128`, `alimiter` | `drawtext` (Homebrew `ffmpeg-full`) adds timestamps to contact sheets |
-| macOS `say` | | Free scratch voice |
+| macOS `say` | | Free scratch voice, for personal, non-commercial projects only ([SKILL.md](../SKILL.md#setup)) |
 | ElevenLabs | Paid | Voice, sound effects, music. Key in `ELEVENLABS_API_KEY` |
 | Refero MCP | Optional | Style research for art direction. Install with `claude mcp add --transport http refero https://api.refero.design/mcp` |
 

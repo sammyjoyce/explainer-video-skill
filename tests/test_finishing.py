@@ -76,6 +76,26 @@ class FinishingTest(unittest.TestCase):
                 shade = subprocess.run(["ffmpeg", "-v", "error", "-i", str(tmp / "sheet.png"), "-vf", f"crop=16:16:{x}:{y},format=gray,scale=1:1", "-f", "rawvideo", "-"], capture_output=True).stdout[0]
                 self.assertAlmostEqual(shade / 20, 2 * k, delta=0.5, msg=f"tile {k}")
 
+    def test_a_contact_sheet_never_replaces_the_film(self):
+        with workdir() as tmp:
+            film = fake_render(tmp / "film.mp4", seconds=1)
+            before = film.read_bytes()
+            (tmp / "link.png").symlink_to(film)
+            for out in ("film.mp4", "other.mp4", "sheet", "link.png"):
+                self.assertNotEqual(sh("bash", SCRIPTS / "contact_sheet.sh", film, tmp / out).returncode, 0, out)
+            self.assertEqual((film.read_bytes(), sorted(p.name for p in tmp.iterdir())), (before, ["film.mp4", "link.png"]))
+            self.assertEqual(sh("bash", SCRIPTS / "contact_sheet.sh", film, tmp / "review/sheet.png").returncode, 0)
+
+    def test_a_film_that_can_not_be_measured_afterwards_stays(self):
+        with workdir() as tmp:
+            film = fake_render(tmp / "film.mp4", seconds=1)
+            before = film.read_bytes()
+            (tmp / "ffmpeg").write_text("#!/bin/sh\ncase \"$*\" in *peak=true*) exit 1;; esac\nexec " + shutil.which("ffmpeg") + " \"$@\"\n")
+            (tmp / "ffmpeg").chmod(0o755)
+            with env(PATH=f"{tmp}:{os.environ['PATH']}"):
+                self.assertNotEqual(sh("bash", SCRIPTS / "master.sh", film).returncode, 0)
+            self.assertEqual(film.read_bytes(), before)
+
     def test_contact_sheet_tiles_frames(self):
         with workdir() as tmp:
             src = fake_render(tmp / "draft.mp4", seconds=3)

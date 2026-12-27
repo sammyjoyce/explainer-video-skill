@@ -18,7 +18,7 @@ voice_id falls back to ELEVENLABS_VOICE_ID when it is missing or a <placeholder>
 times come from the script text itself, with no speech-to-text pass. Neighbouring segments go
 along as previous_text/next_text for natural prosody across clips.
 --provider say makes a free macOS scratch take with word times spread by character count, for
-timing a cut before paying for a voice.
+timing a cut before paying for a voice. Apple allows its voices only in personal, non-commercial projects.
 
 Every take is also kept in <out>/.takes/<key>.<hash>.mp3, for its segment and a hash of text, voice, model and settings.
 A segment is regenerated only when no take matches its current inputs, or when --redo names it

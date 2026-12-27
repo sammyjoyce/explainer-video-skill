@@ -66,7 +66,7 @@ bash "$SKILL/scripts/preflight.sh" manim      # or remotion, psychopomp, all
 - **ffmpeg.** Homebrew's `ffmpeg-full` has `drawtext` (contact-sheet timestamps) and libass. It is keg-only, so put `$(brew --prefix ffmpeg-full)/bin` first on `PATH`. Plain `ffmpeg` works without timestamps.
 - **Manim.** On macOS, `brew install cairo pango pkg-config`, then `uv tool install manim` and `uv tool update-shell`. On NixOS, `pip install manim` fails building pycairo, so use `nix build nixpkgs#manim`.
 - **Remotion.** Node.js with npm. The starter pins `remotion` and `@remotion/cli` 4.0.538. Remotion has a licence of its own. It is free for individuals, non-profits and companies with up to 3 employees, also for commercial films. Larger companies need a paid one ([terms](https://www.remotion.dev/license), read for 4.0.538). If the film is for such a company, tell the user before you start.
-- **Voice.** `python3 "$SKILL/scripts/narrate.py" --list-voices` lists the voices on the account. Put the chosen ID in `script.json` or `ELEVENLABS_VOICE_ID`. There is no default voice.
+- **Voice.** `python3 "$SKILL/scripts/narrate.py" --list-voices` lists the voices on the account. Put the chosen ID in `script.json` or `ELEVENLABS_VOICE_ID`. There is no default voice. Apple allows the free macOS voice only in personal, non-commercial projects, and forbids publishing it ([macOS licence, 2F](https://www.apple.com/legal/sla/docs/macOSTahoe.pdf)). That covers drafts too, so when a film is for a company, an organisation or the public, tell the user before you draft on it. ElevenLabs allows commercial use only on a paid plan ([terms](https://elevenlabs.io/terms-of-use)).
 
 ## Pipeline A. Manim
 
@@ -93,7 +93,7 @@ bash "$SKILL/scripts/contact_sheet.sh" media/videos/scene/480p15/Explainer.mp4 r
 
 The `!` line stops the block and prints every cue that comes late. Fix those first.
 
-The paid step, once the draft passes review and paid voice is allowed (rule 5). `script.json` starts with a placeholder for the voice, so choose one first. The cue words move with the new voice, so the `-ql` render and the SYNC check above come once more. If the user wants no paid voice, leave this step out and finish on the scratch take:
+The paid step, once the draft passes review and paid voice is allowed (rule 5). `script.json` starts with a placeholder for the voice, so choose one first. The cue words move with the new voice, so the `-ql` render and the SYNC check above come once more. If the user wants no paid voice, leave this step out and finish on the scratch take and tell them that Apple allows its voice only in personal, non-commercial films that aren't published ([Setup](#setup)):
 
 ```sh
 python3 "$SKILL/scripts/narrate.py" --list-voices                          # put the ID in script.json as voice_id
@@ -175,7 +175,7 @@ Run each script from the project folder. Every paid script has `--dry-run`, whic
 | `contact_sheet.sh VIDEO OUT.png [COLS] [ROWS]` | Grid of evenly spaced frames, timestamped when ffmpeg has `drawtext` | |
 | `loudness.py FILE...` | Prints duration, integrated LUFS and true peak per file | |
 
-Every script makes its new file beside the target and puts it in place only when the work has succeeded, so a failed run leaves what was there. A paid clip that gets replaced, a file that you changed by hand and one that isn't from the skill keep a numbered copy. To tell them apart, `.built.json` holds what each script made last.
+Every script makes its new file beside the target and puts it in place only when the work has succeeded, so a failed run leaves what was there. These keep a numbered copy when they are replaced: paid clips, and clips, scores, captions and timelines that you changed by hand or that aren't from the skill (`.built.json` holds what each script made last, to tell them apart). Films and contact sheets are replaced without one, so give a film that you want to keep another name.
 
 `eleven.py`, `loudness.py` and `files.py` are shared modules. `eleven.py` reads the key from `ELEVENLABS_API_KEY`, then `XI_API_KEY`, then `.env.local` or `.env` in the working folder, and retries HTTP 429, 500, 502 and 503.
 
@@ -226,7 +226,7 @@ A segment's scene starts at `start`, its voice at `voice` (`start` plus lead), a
 - the output path, duration and resolution,
 - loudness and true peak from `verify.sh`,
 - ElevenLabs characters, SFX seconds and music length generated, from the dry runs,
-- the voice. When the film speaks with a free voice because nobody was asked, say so, name the billable characters the ElevenLabs voice would cost, and ask whether you should make it,
+- the voice. When the film speaks with the free macOS voice, say that Apple allows it only in personal, non-commercial films that aren't published ([Setup](#setup)). If nobody was asked about a paid one, name the billable characters the ElevenLabs voice would cost, and ask whether you should make it,
 - anything not verified, such as a fact you could not source or a frame you did not check.
 
 ## References

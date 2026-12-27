@@ -372,7 +372,7 @@ The model-usage figures ($9, $12, $46) are Amp's list-price estimates for agent 
 
 Keep costs down:
 
-- **Scratch voice first.** `narrate.py --provider say` costs nothing. Review picture and pacing on it.
+- **Scratch voice first.** `narrate.py --provider say` costs nothing, but Apple allows it only in personal, non-commercial projects ([SKILL.md](../SKILL.md#setup)). Review picture and pacing on it.
 - **Cache by hash.** Changing one segment regenerates one clip. Never delete `audio/`, a `raw/` folder or a `*.gen.json` file to "start clean".
 - **Dry-run paid media.** `narrate.py --dry-run` prints billable characters. `sfx.py --dry-run` and `music.py --dry-run` print what they would generate. Pipeline D's plan mode estimated 4,317 characters before spending anything.
 - **Freeze wording before voice.** Fact-check and approve the script first.

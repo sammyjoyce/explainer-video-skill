@@ -16,7 +16,7 @@ from pathlib import Path
 def replacing(*targets):
     """Gives a path to write to for each target. When the block ends without an error, they take the targets' places, all
     or none of them. Otherwise nothing changes."""
-    targets = [Path(os.path.realpath(t)) for t in targets]
+    targets = [Path(t) for t in targets]   # a link is replaced itself, and what it points to stays as it is
     folders = []
     try:
         for target in targets:

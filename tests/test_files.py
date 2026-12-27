@@ -200,7 +200,7 @@ class WritingTest(unittest.TestCase):
             Path("real.srt").write_text("corrected by hand")
             Path("film.srt").symlink_to("real.srt")
             self.assertEqual(sh("python3", SCRIPTS / "finish.py", "render.mp4", "film.mp4").returncode, 0)
-            self.assertEqual((Path("film.1.srt").read_text(), Path("film.srt").read_text(), Path("film.srt").is_symlink()), ("corrected by hand", SRT, True))
+            self.assertEqual([Path(p).read_text() for p in ("film.1.srt", "film.srt", "real.srt")], ["corrected by hand", SRT, "corrected by hand"])
 
     def test_a_sound_never_takes_the_place_of_a_segment_or_the_score(self):
         with workdir(), env(ELEVENLABS_API_KEY="test-key"), mock.patch.object(eleven, "request", side_effect=AssertionError("asked the API")):
@@ -212,14 +212,13 @@ class WritingTest(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, "a folder of their own"):
                     quiet(sfx.main, ["sfx.json", "--out", "audio", "--paid"])
 
-    def test_a_link_stays_a_link(self):
+    def test_what_a_link_points_to_is_never_changed(self):
         with workdir():
-            Path("real").mkdir()
-            Path("real/a.json").write_text("old")
-            Path("a.json").symlink_to("real/a.json")
-            files.write("a.json", "new")
-            self.assertTrue(Path("a.json").is_symlink())
-            self.assertEqual(Path("real/a.json").read_text(), "new")
+            Path("takes").mkdir()
+            Path("takes/paid.mp3").write_text("paid")
+            Path("intro.mp3").symlink_to("takes/paid.mp3")
+            files.write("intro.mp3", "scratch")
+            self.assertEqual((Path("intro.mp3").read_text(), Path("takes/paid.mp3").read_text()), ("scratch", "paid"))
 
 
 if __name__ == "__main__":

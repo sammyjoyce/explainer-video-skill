@@ -6,6 +6,9 @@
 # Always write to a NEW filename per review round: image viewers can serve a stale image if the path is reused.
 set -euo pipefail
 video=$1 out=$2 cols=${3:-4} rows=${4:-3}
+case "$out" in *.png|*.jpg|*.jpeg) ;; *) echo "contact_sheet: OUT must be a .png or .jpg, not $out" >&2; exit 2;; esac
+if [ "$video" -ef "$out" ]; then echo "contact_sheet: $out is the input itself" >&2; exit 2; fi
+mkdir -p "$(dirname "$out")"
 n=$((cols * rows))
 dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$video")
 stamp=""

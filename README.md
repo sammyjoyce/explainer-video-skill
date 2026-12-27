@@ -53,7 +53,7 @@ For paid narration, sound effects and music, export `ELEVENLABS_API_KEY` from yo
 
 ## Make a first video for free
 
-macOS `say` stands in for ElevenLabs, so this test spends no credits. It makes a folder of its own:
+macOS `say` stands in for ElevenLabs, so this test spends no credits. Apple allows its voices only for personal, non-commercial projects, so don't publish a film that uses them. It makes a folder of its own:
 
 ```sh
 SKILL=~/.claude/skills/explainer-videos
@@ -79,7 +79,7 @@ bash tests/smoke_manim.sh
 bash tests/smoke_remotion.sh
 ```
 
-The 59 unit tests take about 6 seconds and need no network. `check_skill.py` checks the skill's structure and docs. `smoke_manim.sh` renders a full Manim film with the scratch voice. Set `MANIM=/path/to/manim` if `manim` is not on `PATH`. `smoke_remotion.sh` runs `npm install` and renders a full Remotion film.
+The 61 unit tests take about 6 seconds and need no network. `check_skill.py` checks the skill's structure and docs. `smoke_manim.sh` renders a full Manim film with the scratch voice. Set `MANIM=/path/to/manim` if `manim` is not on `PATH`. `smoke_remotion.sh` runs `npm install` and renders a full Remotion film.
 
 The unit tests replace the ElevenLabs API with a fake that returns real MP3 audio. They check caching, take restores, dry runs, stitching retries, normalisation, mastering and verification without a key. The smoke tests need macOS for `say`.
 
