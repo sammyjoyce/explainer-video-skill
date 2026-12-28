@@ -111,9 +111,9 @@ def check_steps(doc):
     for m in re.finditer(r"^```(?:sh|bash)\n(.*?)^```", text, re.S | re.M):
         at = f"{doc.relative_to(ROOT)}:{text.count(chr(10), 0, m.start()) + 1}"
         steps = [s.strip() for line in m[1].splitlines() for s in line.split("#")[0].split("&&") if s.strip()]
-        asks = [s for s in steps if "--dry-run" in s or "PSYCHOPOMP_MEDIA=plan" in s]
+        asks = [s for s in steps if re.search(r"--dry-run|--list-voices|PSYCHOPOMP_MEDIA=plan", s)]
         if asks and any(PAID.search(s) for s in steps):
-            fail(f"{at}: the dry run and the purchase share a block, so nobody reads the price first; split it")
+            fail(f"{at}: the question (price or voice) and the purchase share a block, so nobody reads the answer first; split it")
         studio = [i for i, s in enumerate(steps) if "npm run studio" in s]
         if studio and len(steps) > 1:
             fail(f"{at}: `npm run studio` never ends, so nothing after it runs; give it a block of its own")

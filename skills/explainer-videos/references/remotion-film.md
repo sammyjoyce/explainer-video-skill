@@ -231,7 +231,7 @@ npm run timeline -- --hold ch1_close=1.0 --hold ch2_close=1.0 --outro 15
 
 ## Paid voice
 
-Run this after the user approves the scratch cut and says yes to what the dry run lists. Approval of the cut alone is no permission to spend:
+Once the user has approved the scratch cut, ask what the voice would buy. Approval of the cut alone is no permission to spend:
 
 ```sh
 npm run voice -- --dry-run      # segments to generate and billable characters, no API call
@@ -257,7 +257,7 @@ Sam's prompt to add them:
 
 > This is great! But it needs sound effects. see https://github.com/elevenlabs/skills/tree/main/sound-effects and include them in a new generated video and sebd to `<device>` again
 
-Plan the mix before generating. Sam's first pass was too loud. Prompts, the soft palette and the loudness rules are in [audio.md](audio.md). Generate into `public/` so `staticFile()` can reach the clips. The yes to the voice doesn't cover the effects, so tell the user what the dry run lists and wait for theirs:
+Plan the mix before generating. Sam's first pass was too loud. Prompts, the soft palette and the loudness rules are in [audio.md](audio.md). Generate into `public/` so `staticFile()` can reach the clips. The yes to the voice doesn't cover the effects, so ask again:
 
 ```sh
 npm run sfx -- --dry-run
@@ -340,7 +340,7 @@ EOF
 - Each chunk must be 3 to 120 s, and `music.py` rejects anything else. Split a long chapter into two chunks.
 - The end-card chunk is `--outro` long, so set `--outro` to 3 s or more. Sam's end cards ran 15 s.
 - When the timeline changes length, re-run the snippet. A new length means a new score that is bought again, so it needs a new dry run and a new yes. Settle the length first.
-- Tell the user the seconds the dry run names and wait for their yes. The yes to voice or effects doesn't cover the score.
+- The yes to voice or effects doesn't cover the score, so ask again.
 
 ```sh
 npm run music -- --dry-run

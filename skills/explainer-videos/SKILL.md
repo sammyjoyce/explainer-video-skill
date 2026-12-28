@@ -96,7 +96,13 @@ The `!` line stops the block and prints every cue that comes late. Fix those fir
 The paid step, once the draft passes review and paid voice is allowed (rule 5). `script.json` starts with a placeholder for the voice, so choose one first. The cue words move with the new voice, so the `-ql` render and the SYNC check above come once more. If the user wants no paid voice, leave this step out and finish on the scratch take and tell them that Apple allows its voice only in personal, non-commercial films that aren't published ([Setup](#setup)):
 
 ```sh
-python3 "$SKILL/scripts/narrate.py" --list-voices                          # put the ID in script.json as voice_id
+python3 "$SKILL/scripts/narrate.py" --list-voices
+python3 "$SKILL/scripts/narrate.py" script.json --out audio --dry-run
+```
+
+Let the user choose the voice, put its ID in `script.json` as `voice_id`, and tell them what the dry run lists. Only after their yes to both:
+
+```sh
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --paid
 ```
 
