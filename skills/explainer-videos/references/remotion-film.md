@@ -94,6 +94,7 @@ git -C "$D/repo" checkout -q 544723f3c185ffa67d158958eb1d0fee128a1781 &&
 mkdir -p .claude/skills && cp -R "$D/repo/skills/video-skill" .claude/skills/
 ```
 
+- Pi reads `.agents/skills/` instead, so use that folder there.
 - Copy the whole folder. One skill installer copied only `SKILL.md` and dropped the files beside it.
 - Check the `description:` line of `video-skill/SKILL.md` before first use. An unquoted colon in it broke loading for Sam (`Nested mappings are not allowed in compact mappings`). Wrap the whole description in double quotes.
 - It stops at the design package. Sam had to ask again for the build:

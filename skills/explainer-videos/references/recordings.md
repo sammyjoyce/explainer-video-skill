@@ -18,6 +18,8 @@ git -C "$D/repo" checkout -q 69aeeec7dad7470c1379c7115cbd4d96a4be8686 &&
 mkdir -p .claude/skills && cp -R "$D/repo/skills/video-edit-cli" .claude/skills/
 ```
 
+Pi reads `.agents/skills/` instead, so use that folder there.
+
 Copy whole skill folders. One installer copied only `SKILL.md` and dropped the scripts and references beside it.
 
 ## Method
