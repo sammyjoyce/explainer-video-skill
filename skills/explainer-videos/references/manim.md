@@ -118,6 +118,11 @@ There is no default voice. `voice_id` falls back to `ELEVENLABS_VOICE_ID`. List 
 ```sh
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --provider say   # free macOS scratch take
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --dry-run        # segments to make, billable characters
+```
+
+Tell the user what it lists and stop. Only after their yes to that:
+
+```sh
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --paid           # paid take, only after a yes from the user, cached per segment
 ```
 

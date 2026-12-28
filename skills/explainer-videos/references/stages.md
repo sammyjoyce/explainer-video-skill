@@ -358,6 +358,11 @@ Sam's feedback prompts, verbatim, how to read them, and how to apply them are in
 ```sh
 python3 "$SKILL/scripts/narrate.py" --list-voices
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --dry-run       # billable characters, no API calls
+```
+
+Tell the user what it lists and stop. Only after their yes to that:
+
+```sh
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --paid          # after the yes. Remotion: --out public/audio, then npm run timeline
 ```
 
@@ -386,10 +391,15 @@ D runs `PSYCHOPOMP_MEDIA=plan` first. See [psychopomp.md](psychopomp.md). Models
 
 **Per pipeline.** A has an optional soft section whoosh of about 1.2 s at section titles, placed with `self.add_sound("audio/sfx/soft_whoosh.mp3", gain=-17)` right after the `at()` that lands the title. Sam's line used `gain=-8`, his level for a raw, unnormalised clip. `sfx.py` normalises clips to the narration's loudness, so start at -17. B has a full SFX pass. C has none. D has SFX and no music.
 
-Run the dry run first and tell the user what it lists. The line with `--paid` waits for their yes to that:
+First ask what it would buy:
 
 ```sh
 python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx --dry-run
+```
+
+Tell the user what it lists and stop. Only after their yes to that:
+
+```sh
 python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx --paid            # Remotion: --out public/sfx
 ```
 
@@ -417,10 +427,15 @@ The reference was Kurzgesagt. The agent moved effects from a median of 9.5 dB un
 
 **Per pipeline.** A has an optional bed that `finish.py` ducks, 11 dB under the voice by default. B has a chapter-aware score from one composition plan with a chunk per chapter, ducked by `assets/remotion/src/duck.ts`. C has a light bed that ducks during speech. D has none.
 
-Run the dry run first and tell the user what it lists. The line with `--paid` waits for their yes to that:
+First ask what it would buy:
 
 ```sh
 python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --dry-run
+```
+
+Tell the user what it lists and stop. Only after their yes to that:
+
+```sh
 python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --paid  # Remotion: write under public/ and set MUSIC in src/Film.tsx
 ```
 

@@ -124,10 +124,9 @@ export EXPLAINER_SKILL="$SKILL" && npm install &&
 npm run voice:scratch && npm run timeline
 ```
 
-The block stops when the folder is already there, so nothing in it is replaced. Without `EXPLAINER_SKILL`, `package.json` looks in `~/.claude/skills/explainer-videos`. The scratch voice estimates word times by character count, and `timeline` turns `public/audio/timing.json` into frames in `src/timeline.json`. Then build the scenes and render the scratch cut to `out/film.mp4`:
+The block stops when the folder is already there, so nothing in it is replaced. Without `EXPLAINER_SKILL`, `package.json` looks in `~/.claude/skills/explainer-videos`. The scratch voice estimates word times by character count, and `timeline` turns `public/audio/timing.json` into frames in `src/timeline.json`. Then build the scenes. `npm run studio` shows them in the browser and runs until you stop it, so start it in the background. Render the scratch cut to `out/film.mp4`:
 
 ```sh
-npm run studio
 npm run typecheck && npm run render
 ```
 

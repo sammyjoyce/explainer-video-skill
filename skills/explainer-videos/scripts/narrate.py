@@ -250,7 +250,7 @@ def main(argv=None):
         if source != name:   # its own from now on, so that a second renamed segment gets the next one
             keep_live_clips(out, takes, timing, [name])
             gone = [k for k in gone if k != source]
-        print(f"{'generated' if name in fresh else 'restored'} {name}" + (f" with the take of {source}" if source not in ("", name) else ""))
+        print(f"{'generated' if name in fresh else 'restored'} {name}" + (f" with the take of {source}" if source not in ("", name) else ""), flush=True)
     save()
 
     dropped = [k for k in old if k not in keys]

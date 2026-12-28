@@ -89,7 +89,7 @@ def main(argv=None):
         src, meta, dst = raw / f"{name}.mp3", raw / f"{name}.json", out / f"{name}.mp3"
         if name in todo:
             files.write_paid(src, meta, generate(key, s), {"hash": sound_hash(s), **s}, raw / ".takes")
-            print(f"generated {name}")
+            print(f"generated {name}", flush=True)
         loudness.normalize(src, dst, a.target)
         manifest[name] = {"seconds": round(loudness.duration(dst), 3), "loop": s["loop"]}
     with files.rebuilding(out / "manifest.json") as new:

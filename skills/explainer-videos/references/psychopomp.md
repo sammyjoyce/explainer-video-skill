@@ -181,7 +181,7 @@ His three effects, verbatim:
 
 Narration came out as `mp3_44100_192`. Per clip, the film ran `loudnorm=I=-16:TP=-1.5:LRA=11` at 48 kHz mono, 160k, before the mix. Effects got their own treatment, unlike the other pipelines. Each was trimmed to 3 ms before its onset (the first sample above 2% of peak), normalised to a peak of 0.5, given a 60 ms fade, and placed between -24 and -14 dB.
 
-Every paid clip goes through the media cache. `PSYCHOPOMP_MEDIA=plan` lists what would be generated and its cost without calling the API, and exits 1 while anything needs generating. The default, `apply`, buys missing and changed clips, so a plain `cargo run` of a film crate spends money. Always write the mode: `plan` everywhere, `apply` only for what the user has said yes to. Once every clip is there, `plan` writes the film's plan just like `apply` does. `draft` voices every line with macOS `say` stand-ins for free. The next `plan` run lists the drafts as `~` (replace), so the paid run regenerates them. A draft of a changed line also takes the place of its bought clip in `media.lock.json`, so going back to the old wording would buy it again. Copy `media.lock.json` before you draft over bought clips, and put the copy back to undo it. Cache keys are the first 16 hex characters of a SHA-256 over the canonical spec, so changing a word or the voice regenerates that clip.
+Every paid clip goes through the media cache. `PSYCHOPOMP_MEDIA=plan` lists what would be generated and its cost without calling the API, and exits 1 while anything needs generating. The default, `apply`, buys missing and changed clips, so a plain `cargo run` of a film crate spends money. Always write the mode: `plan` everywhere, `apply` only for what the user has said yes to. Once every clip is there, `plan` writes the film's plan just like `apply` does. `draft` voices every line with macOS `say` stand-ins for free. The next `plan` run lists the drafts as `~` (replace), so the paid run regenerates them. A draft of a changed line also takes the place of its bought clip in `media.lock.json`, so going back to the old wording would buy it again. `prune` deletes every clip the film no longer declares, bought ones too, so never run it, even though `plan` suggests it, unless the user says those clips can go. Copy `media.lock.json` before you draft over bought clips, and put the copy back to undo it. Cache keys are the first 16 hex characters of a SHA-256 over the canonical spec, so changing a word or the voice regenerates that clip.
 
 Sam's declarations used a `SoundEffect` struct. At `a32d347d`, each effect is one `media.sfx` call and each line one `media.say` call. Put the direction tag at the start of each line. Sam's narrator chain compiles unchanged:
 
@@ -201,7 +201,12 @@ With the crate from [Create the film crate](#create-the-film-crate):
 ```sh
 FILM=dns-film
 PSYCHOPOMP_MEDIA=plan cargo run -p "psychopomp-$FILM"     # billable characters and seconds, calls nothing
-# Tell the user what the plan would buy, and go on only after their yes. A key in the environment is none.
+```
+
+Tell the user what it lists and stop. A key in the environment is not a yes. Only after their yes to that:
+
+```sh
+FILM=dns-film
 PSYCHOPOMP_MEDIA=apply cargo run -p "psychopomp-$FILM"    # buys and locks the missing or changed clips, then writes the plan
 ```
 

@@ -30,6 +30,13 @@ Or install a copy with the `skills` CLI. It copies the whole skill folder, scrip
 npx skills add sammyjoyce/explainer-video-skill -g -a claude-code
 ```
 
+[Pi](https://github.com/earendil-works/pi) reads personal skills from `~/.agents/skills/`. Link the folder there too:
+
+```sh
+mkdir -p ~/.agents/skills
+ln -s ~/code/explainer-video-skill/skills/explainer-videos ~/.agents/skills/explainer-videos
+```
+
 The skill loads by itself when you ask for an explainer video, a product demo or a narrated walkthrough. You don't need a slash command.
 
 ## Install the tools

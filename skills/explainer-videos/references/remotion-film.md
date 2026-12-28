@@ -158,9 +158,14 @@ Convert the approved `script.md` and storyboard into `script.json`:
 npm run voice:scratch     # free macOS say take: one MP3 per segment in public/audio, plus timing.json
 npm run timeline          # src/timeline.json
 npm run typecheck
-npm run studio            # scrub in the browser
 npm run render            # out/film.mp4, h264 at CRF 16
 bash "$SKILL/scripts/contact_sheet.sh" out/film.mp4 review/sheet-1.png 4 3
+```
+
+To scrub through it in the browser, start the studio beside your other work. It runs until you stop it:
+
+```sh
+npm run studio
 ```
 
 `tests/smoke_remotion.sh` in the skill repo runs this sequence end to end, then `master` and `verify`.
@@ -230,6 +235,11 @@ Run this after the user approves the scratch cut and says yes to what the dry ru
 
 ```sh
 npm run voice -- --dry-run      # segments to generate and billable characters, no API call
+```
+
+Tell the user what it lists and stop. Only after their yes to that:
+
+```sh
 npm run voice -- --paid         # ElevenLabs take with real word timings
 npm run timeline -- --hold ch1_close=1.0 --hold ch2_close=1.0 --outro 15    # the same flags as the scratch cut
 npm run typecheck && npm run render
@@ -251,6 +261,11 @@ Plan the mix before generating. Sam's first pass was too loud. Prompts, the soft
 
 ```sh
 npm run sfx -- --dry-run
+```
+
+Tell the user what it lists and stop. Only after their yes to that:
+
+```sh
 npm run sfx -- --target -23 --paid    # --target: LUFS of the narration
 ```
 
@@ -329,6 +344,11 @@ EOF
 
 ```sh
 npm run music -- --dry-run
+```
+
+Tell the user what it lists and stop. Only after their yes to that:
+
+```sh
 npm run music -- --target -23 --paid    # only after that yes
 ```
 

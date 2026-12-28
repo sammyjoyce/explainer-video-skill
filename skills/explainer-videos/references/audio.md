@@ -77,6 +77,11 @@ The skill has no tempo option. Pipeline B sped its takes with ffmpeg `atempo=1.1
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --provider say                   # free scratch take
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --provider say --say-voice Karen # en-AU, as pipeline B
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --dry-run                        # what would be billed
+```
+
+Tell the user what it lists and stop. Only after their yes to that:
+
+```sh
 python3 "$SKILL/scripts/narrate.py" script.json --out audio --paid                           # paid take, only after a yes from the user
 ```
 
@@ -117,10 +122,15 @@ Listen to the clips, or at least check the durations `narrate.py` prints, before
 }}
 ```
 
-Run the dry run first and tell the user what it lists. The line with `--paid` waits for their yes to that:
+First ask what it would buy:
 
 ```sh
 python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx --dry-run          # Manim; use --out public/sfx for Remotion
+```
+
+Tell the user what it lists and stop. Only after their yes to that:
+
+```sh
 python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx --paid
 python3 "$SKILL/scripts/sfx.py" sfx.json --out audio/sfx --target -21    # when the narration measures -21 LUFS
 ```
@@ -247,10 +257,15 @@ Set each `duration_ms` from the chapter's frames in `timeline.json` (Remotion) o
 
 ### Generate
 
-Run the dry run first and tell the user what it lists. The line with `--paid` waits for their yes to that:
+First ask what it would buy:
 
 ```sh
 python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --dry-run     # cached, or seconds it would generate
+```
+
+Tell the user what it lists and stop. Only after their yes to that:
+
+```sh
 python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --paid
 python3 "$SKILL/scripts/music.py" music.json --out audio/music.mp3 --target -21    # when the narration measures -21 LUFS
 ```

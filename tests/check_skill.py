@@ -2,7 +2,8 @@
 """Structural checks for the explainer-videos skill. Exits 1 and lists every problem found.
 
 Checks: frontmatter, SKILL.md length, links and anchors, every reference and script reachable
-from SKILL.md, script flags named in the docs exist in the scripts, placeholder voice IDs, no
+from SKILL.md, script flags named in the docs exist in the scripts, no block of commands that buys
+right after its dry run or goes on after a server that never ends, placeholder voice IDs, no
 command block that buys by surprise, no script that writes past files.py, no key-shaped strings or personal paths, and no private
 terms in the working tree's text files.
 Private terms are read from $EXPLAINER_PRIVATE_TERMS, by default
@@ -101,6 +102,23 @@ def check_blocks(doc):
                 fail(f"{doc.relative_to(ROOT)}, block {n}: `cargo run` of a film crate without PSYCHOPOMP_MEDIA buys clips")
 
 
+PAID = re.compile(r"--paid\b|PSYCHOPOMP_MEDIA=apply")
+
+
+def check_steps(doc):
+    """An agent runs a whole block in one go, so a block must not go on past a point where it has to look or wait."""
+    text = doc.read_text()
+    for m in re.finditer(r"^```(?:sh|bash)\n(.*?)^```", text, re.S | re.M):
+        at = f"{doc.relative_to(ROOT)}:{text.count(chr(10), 0, m.start()) + 1}"
+        steps = [s.strip() for line in m[1].splitlines() for s in line.split("#")[0].split("&&") if s.strip()]
+        asks = [s for s in steps if "--dry-run" in s or "PSYCHOPOMP_MEDIA=plan" in s]
+        if asks and any(PAID.search(s) for s in steps):
+            fail(f"{at}: the dry run and the purchase share a block, so nobody reads the price first; split it")
+        studio = [i for i, s in enumerate(steps) if "npm run studio" in s]
+        if studio and len(steps) > 1:
+            fail(f"{at}: `npm run studio` never ends, so nothing after it runs; give it a block of its own")
+
+
 def check_writes(script):
     """Scripts write through files.py, so that a failed run changes nothing and nothing paid is replaced."""
     for n, line in enumerate(script.read_text().splitlines(), 1):
@@ -146,6 +164,7 @@ def main():
             check_links(doc)
             check_flags(doc, scripts)
             check_blocks(doc)
+            check_steps(doc)
     for script in (SKILL / "scripts").glob("*.py"):
         if script.name != "files.py":
             check_writes(script)
@@ -160,6 +179,8 @@ def main():
         for voice in re.findall(r'"voice_id"\s*:\s*"([^"]*)"', path.read_text()):
             if not voice.startswith("<"):
                 fail(f"{path.relative_to(ROOT)}: voice_id must be a <placeholder>, found a real-looking value")
+    if re.search(r'(?<!\\")\$\{EXPLAINER_SKILL', (SKILL / "assets/remotion/package.json").read_text()):
+        fail("assets/remotion/package.json: a skill folder with a space in its path breaks an unquoted ${EXPLAINER_SKILL}; quote it")
     for path in ROOT.rglob("*"):
         if path.is_file() and not SKIP_DIRS & set(path.relative_to(ROOT).parts):
             try:
